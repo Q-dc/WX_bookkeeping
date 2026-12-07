@@ -9,7 +9,9 @@
 	"keywords": [],
 	"author": "",
 	"license": "ISC",
-	"dependencies": {},
+	"dependencies": {
+		"@supabase-uni/supabase-js": "npm:supabase-uniapp-adapter@0.1.5"
+	},
 	"devDependencies": {
 		"sass": "^1.84.0",
 		"sass-loader": "^10.5.2"

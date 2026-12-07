@@ -30,7 +30,7 @@
 </template>
 
 <script>
-import { relationList } from '@/utils/blessings.js'
+import { getRelationImg } from '@/api/catalog.js'
 
 // 分享落地页
 export default {
@@ -46,7 +46,7 @@ export default {
 			imgset: '/static/image/1.png' // 头像失败时的兜底图
 		}
 	},
-	onLoad(options) {
+	async onLoad(options) {
 		this.inputname = options.inputname || ''
 		this.seetname = options.seetname || ''
 		this.ontext = options.ontext ? decodeURIComponent(options.ontext) : ''
@@ -56,10 +56,9 @@ export default {
 		if (options.bgSrc) {
 			this.bgSrc = options.bgSrc
 		}
-		// 按关系匹配兜底头像
-		const found = relationList.find(v => v.name === this.seetname)
-		if (found) {
-			this.imgset = found.img
+		// 从接口取关系兜底头像
+		if (this.seetname) {
+			this.imgset = await getRelationImg(this.seetname)
 		}
 		// #ifdef MP-WEIXIN
 		uni.showShareMenu({ withShareTicket: true })

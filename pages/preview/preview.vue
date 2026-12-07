@@ -1,32 +1,37 @@
 <template>
 	<!-- 选择祝福语页面 -->
 	<view class="appder">
-		<view
-			class="listed"
-			v-for="(item, index) in onseList"
-			:key="index"
-			@tap="onset(item.text)"
-		>
-			<!-- 单选圆点 -->
-			<view class="liston">
-				<view class="listwo">
-					<view class="listrer" v-if="item.text === ontext"></view>
+		<view v-if="loading" class="loading-tip">祝福语加载中...</view>
+		<template v-else>
+			<view
+				class="listed"
+				v-for="(item, index) in onseList"
+				:key="index"
+				@tap="onset(item.text)"
+			>
+				<!-- 单选圆点 -->
+				<view class="liston">
+					<view class="listwo">
+						<view class="listrer" v-if="item.text === ontext"></view>
+					</view>
 				</view>
+				<view>{{ item.text }}</view>
 			</view>
-			<view>{{ item.text }}</view>
-		</view>
+			<view v-if="!onseList.length" class="loading-tip">暂无祝福语</view>
+		</template>
 		<!-- 底部确定 -->
 		<view class="btnbomm" @tap="btntext">确定</view>
 	</view>
 </template>
 
 <script>
-import { getBlessingList } from '@/utils/blessings.js'
+import { getBlessings } from '@/api/catalog.js'
 
 // 祝福语选择页
 export default {
 	data() {
 		return {
+			loading: true, // 加载中
 			inputname: '', // 对方称呼
 			seetname: '', // 关系
 			sex: '', // 性别
@@ -40,12 +45,27 @@ export default {
 		this.seetname = options.seetname || ''
 		this.sex = options.sex || ''
 		this.selfname = options.selfname || ''
-	},
-	onReady() {
-		// 按性别+关系加载祝福语
-		this.onseList = getBlessingList(this.sex, this.seetname)
+		this.loadBlessings()
 	},
 	methods: {
+		/** 从 Supabase 拉取祝福语 */
+		async loadBlessings() {
+			this.loading = true
+			uni.showLoading({ title: '加载中' })
+			try {
+				const { data, error } = await getBlessings(this.sex, this.seetname)
+				if (error) {
+					console.error('[blessings]', error)
+					uni.showToast({ title: '祝福语加载失败', icon: 'none' })
+					this.onseList = []
+					return
+				}
+				this.onseList = data
+			} finally {
+				this.loading = false
+				uni.hideLoading()
+			}
+		},
 		// 选中某条祝福语
 		onset(text) {
 			this.ontext = text
@@ -68,6 +88,14 @@ export default {
 .appder {
 	padding: 10px 0px;
 	padding-bottom: 60px;
+}
+
+/* 加载/空态 */
+.loading-tip {
+	padding: 40px 10px;
+	text-align: center;
+	color: #999;
+	font-size: 14px;
 }
 
 /* 单条祝福语 */

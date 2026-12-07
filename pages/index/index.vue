@@ -1,86 +1,122 @@
 <template>
 	<!-- 首页：填写称呼、选择关系与性别 -->
 	<view class="container">
-		<!-- 称呼输入 -->
-		<view class="named">
-			<input
-				:value="inputname"
-				@input="changeToName"
-				maxlength="10"
-				placeholder="怎么称呼TA?(不超过10个字)"
-				class="inpued"
-			/>
-		</view>
+		<!-- 加载中 -->
+		<view v-if="loading" class="loading-tip">加载中...</view>
 
-		<!-- 关系选择 -->
-		<view class="cate">
-			<view class="hd">
-				<text>TA是你的</text>
+		<template v-else>
+			<!-- 称呼输入 -->
+			<view class="named">
+				<input
+					:value="inputname"
+					@input="changeToName"
+					maxlength="10"
+					placeholder="怎么称呼TA?(不超过10个字)"
+					class="inpued"
+				/>
 			</view>
-			<view class="bd">
-				<view
-					class="inblo vinlo"
-					v-for="(item, index) in relation1"
-					:key="index"
-					@tap="seeted(item.name)"
-				>
-					<view :class="seetname === item.name ? 'imgblo' : 'imgon'">
-						<image :src="item.img" class="im" mode="aspectFill"></image>
+
+			<!-- 关系选择 -->
+			<view class="cate">
+				<view class="hd">
+					<text>TA是你的</text>
+				</view>
+				<view class="bd">
+					<view
+						class="inblo vinlo"
+						v-for="(item, index) in relation1"
+						:key="index"
+						:data-name="item.name"
+						@tap="seeted"
+					>
+						<view :class="seetname === item.name ? 'imgblo' : 'imgon'">
+							<image :src="item.img" class="im" mode="aspectFill"></image>
+						</view>
+						<view class="imgname" :class="{ 'imgname-active': seetname === item.name }">{{ item.name }}</view>
 					</view>
-					<view class="imgname">{{ item.name }}</view>
 				</view>
 			</view>
-		</view>
 
-		<!-- 性别选择 -->
-		<view class="sex">
-			<view class="hd">
-				<text>TA的性别</text>
-			</view>
-			<view class="bd">
-				<view
-					class="inblo vinlo"
-					v-for="(item, index) in relation2"
-					:key="index"
-					@tap="sexted(item.name)"
-				>
-					<view :class="sex === item.name ? 'imgblo' : 'imgon'">
-						<image :src="item.img" class="im" mode="aspectFill"></image>
+			<!-- 性别选择 -->
+			<view class="sex">
+				<view class="hd">
+					<text>TA的性别</text>
+				</view>
+				<view class="bd">
+					<view
+						class="inblo vinlo"
+						v-for="(item, index) in relation2"
+						:key="index"
+						:data-name="item.name"
+						@tap="sexted"
+					>
+						<view :class="sex === item.name ? 'imgblo' : 'imgon'">
+							<image :src="item.img" class="im" mode="aspectFill"></image>
+						</view>
+						<view class="imgname" :class="{ 'imgname-active': sex === item.name }">{{ item.name }}</view>
 					</view>
-					<view class="imgname">{{ item.name }}</view>
 				</view>
 			</view>
-		</view>
 
-		<!-- 生成祝福 -->
-		<view class="shened">
-			<button style="width:300px" class="submit-btn" @tap="tobut">捎句祝福话</button>
-		</view>
+			<!-- 生成祝福 -->
+			<view class="shened">
+				<button style="width:300px" class="submit-btn" @tap="tobut">捎句祝福话</button>
+			</view>
+		</template>
 	</view>
 </template>
 
 <script>
-import { relationList, genderList } from '@/utils/blessings.js'
+import { getRelations, getGenders } from '@/api/catalog.js'
 
 // 首页逻辑
 export default {
 	data() {
 		return {
-			relation1: relationList, // 关系列表
-			relation2: genderList, // 性别列表
+			loading: true, // 目录加载中
+			relation1: [], // 关系列表
+			relation2: [], // 性别列表
 			inputname: '', // 对方称呼
-			seetname: '兄妹', // 选中关系
-			sex: '男', // 选中性别
+			seetname: '', // 选中关系
+			sex: '', // 选中性别
 			selfname: '' // 自己的名称
 		}
 	},
+	onLoad() {
+		this.loadCatalog()
+	},
 	methods: {
-		// 选中关系
-		seeted(name) {
+		/** 从 Supabase 加载关系/性别 */
+		async loadCatalog() {
+			this.loading = true
+			uni.showLoading({ title: '加载中' })
+			try {
+				const [relRes, genRes] = await Promise.all([getRelations(), getGenders()])
+				if (relRes.error || genRes.error) {
+					console.error('[catalog]', relRes.error || genRes.error)
+					uni.showToast({ title: '目录加载失败', icon: 'none' })
+					return
+				}
+				this.relation1 = relRes.data
+				this.relation2 = genRes.data
+				// 默认选中第一项
+				if (this.relation1.length) this.seetname = this.relation1[0].name
+				if (this.relation2.length) this.sex = this.relation2[0].name
+			} finally {
+				this.loading = false
+				uni.hideLoading()
+			}
+		},
+		// 选中关系（小程序用 dataset 传参更稳）
+		seeted(e) {
+			const name = e.currentTarget.dataset.name
+			if (!name) return
 			this.seetname = name
 		},
 		// 选中性别
-		sexted(name) {
+		sexted(e) {
+			const name = e.currentTarget.dataset.name
+			if (!name) return
 			this.sex = name
 		},
 		// 输入称呼
@@ -107,6 +143,13 @@ export default {
 </script>
 
 <style scoped>
+/* 加载提示 */
+.loading-tip {
+	padding-top: 80px;
+	color: #999;
+	font-size: 14px;
+}
+
 /* 称呼区域 */
 .named {
 	padding-top: 20px;
@@ -141,23 +184,34 @@ export default {
 	margin: 10px;
 }
 
-/* 选中态边框 */
+/* 选中态：金色描边背景 */
 .imgblo {
 	background-color: #d6bc71;
-	padding: 3px 3px 0px 3px;
-	border-radius: 10px;
+	padding: 4px;
+	border-radius: 50%;
+	border: 2px solid #c9a84c;
+	box-sizing: border-box;
 }
 
 /* 未选中态 */
 .imgon {
-	padding: 2px 3px;
-	border-radius: 20px;
+	padding: 4px;
+	border-radius: 50%;
+	border: 2px solid transparent;
+	box-sizing: border-box;
 }
 
 /* 选项名称 */
 .imgname {
 	margin-top: 5px;
 	color: #666;
+	font-size: 14px;
+}
+
+/* 选中文字高亮 */
+.imgname-active {
+	color: #c9a84c;
+	font-weight: 600;
 }
 
 /* 底部按钮区 */

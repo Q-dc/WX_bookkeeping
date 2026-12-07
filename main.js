@@ -1,4 +1,5 @@
 // main.js - uni-app入口文件
+import './utils/uni-polyfill.js'
 import App from './App'
 
 // #ifndef VUE3
