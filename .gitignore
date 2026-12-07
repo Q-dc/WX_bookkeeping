@@ -1,0 +1,15 @@
+# uni-app 编译产物（每次运行都会重新生成，不要提交）
+unpackage/
+unpackage/**
+
+# 依赖
+node_modules/
+
+# 编辑器 / 系统
+.DS_Store
+Thumbs.db
+*.log
+.hbuilderx/
+
+# 微信开发者工具私有配置
+project.private.config.json
