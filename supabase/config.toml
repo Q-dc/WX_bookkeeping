@@ -1,0 +1,8 @@
+# Supabase 本地/仓库配置（与云端项目 1_sj 对应）
+# project_id = prpxrzceejdxqadtazko
+
+[api]
+enabled = true
+
+[db]
+major_version = 17
