@@ -1,8 +1,15 @@
-# Supabase 本地/仓库配置（与云端项目 1_sj 对应）
-# project_id = prpxrzceejdxqadtazko
+# Supabase 仓库配置（云端项目 prpxrzceejdxqadtazko）
 
 [api]
 enabled = true
 
 [db]
 major_version = 17
+
+# 微信登录不校验 JWT（登录前尚无 session）
+[functions.wechat-login]
+verify_jwt = false
+
+# 资料更新在函数内自行校验用户 JWT
+[functions.update-profile]
+verify_jwt = false

@@ -1,71 +1,32 @@
 <script>
-// App.vue - 应用生命周期
+import { restoreSession, isLoggedIn } from '@/api/auth.js'
+import { supabase } from '@/utils/supabase.js'
+
 export default {
-	onLaunch() {
+	async onLaunch() {
 		console.log('App Launch')
-		// 记录启动日志
-		const logs = uni.getStorageSync('logs') || []
-		logs.unshift(Date.now())
-		uni.setStorageSync('logs', logs)
+		// 尝试恢复登录态
+		if (isLoggedIn()) {
+			await restoreSession()
+		}
 	},
-	onShow() {
-		console.log('App Show')
-	},
-	onHide() {
-		console.log('App Hide')
+	async onShow() {
+		// 小程序回前台时续签 token
+		try {
+			await supabase.auth.tryRefresh()
+		} catch (e) {}
 	}
 }
 </script>
 
 <style>
-/* 全局页面背景 */
 page {
-	background-color: #f6f3ee;
+	background-color: #fafaf9;
 	min-height: 100%;
+	font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Helvetica Neue', sans-serif;
 }
 
-/* 页面容器 */
-.container {
-	background-color: #f6f3ee;
-	min-height: 100vh;
-	text-align: center;
-}
-
-/* 圆形关系/性别图标 */
-.im {
-	width: 60px;
-	height: 60px;
-	border-radius: 30px;
-}
-
-/* 弹性布局 */
-.fx {
-	display: flex;
-}
-
-/* 行内块 */
-.inblo {
-	display: inline-block;
-}
-
-/* 底部固定确定栏 */
-.btnbomm {
-	position: fixed;
-	bottom: 0px;
-	width: 100vw;
-	display: flex;
-	justify-content: center;
-	height: 50px;
-	line-height: 50px;
-	border-top: 1px solid #ccc;
-	background-color: #fff;
-	color: #e93c50;
-	font-size: 20px;
-}
-
-/* 金色提交按钮 */
-.submit-btn {
-	background-color: #d6bc71;
-	color: #fff;
+button::after {
+	border: none;
 }
 </style>

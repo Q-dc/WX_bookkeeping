@@ -1,7 +1,7 @@
 {
-    "name" : "新年祝福",
+    "name" : "轻记账",
     "appid" : "__UNI__A7714C6",
-    "description" : "新年祝福卡片 - uni-app混合开发",
+    "description" : "微信记账小程序 - 按用户独立账本",
     "versionName" : "1.0.0",
     "versionCode" : 100,
     "transformPx" : false,

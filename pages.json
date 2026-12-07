@@ -1,51 +1,66 @@
 {
 	"pages": [
 		{
+			"path": "pages/login/login",
+			"style": {
+				"navigationStyle": "custom",
+				"navigationBarTitleText": "登录"
+			}
+		},
+		{
 			"path": "pages/index/index",
 			"style": {
-				"navigationBarTitleText": "祝福",
-				"navigationBarBackgroundColor": "#e93c50",
-				"navigationBarTextStyle": "white"
+				"navigationStyle": "custom",
+				"navigationBarTitleText": "账单"
 			}
 		},
 		{
-			"path": "pages/preview/preview",
+			"path": "pages/stats/stats",
 			"style": {
-				"navigationBarTitleText": "选择祝福语",
-				"navigationBarBackgroundColor": "#e93c50",
-				"navigationBarTextStyle": "white"
+				"navigationStyle": "custom",
+				"navigationBarTitleText": "统计"
 			}
 		},
 		{
-			"path": "pages/blessed/blessed",
+			"path": "pages/settings/settings",
 			"style": {
-				"navigationBarTitleText": "编辑祝福",
-				"navigationBarBackgroundColor": "#e93c50",
-				"navigationBarTextStyle": "white"
+				"navigationStyle": "custom",
+				"navigationBarTitleText": "设置"
 			}
 		},
 		{
-			"path": "pages/borred/borred",
+			"path": "pages/profile/profile",
 			"style": {
-				"navigationBarTitleText": "祝福卡片",
-				"navigationBarBackgroundColor": "#e93c50",
-				"navigationBarTextStyle": "white"
+				"navigationStyle": "custom",
+				"navigationBarTitleText": "个人中心"
 			}
 		},
 		{
-			"path": "pages/carde/carde",
+			"path": "pages/record/add",
 			"style": {
-				"navigationBarTitleText": "收到祝福",
-				"navigationBarBackgroundColor": "#e93c50",
-				"navigationBarTextStyle": "white"
+				"navigationStyle": "custom",
+				"navigationBarTitleText": "记账"
+			}
+		},
+		{
+			"path": "pages/ledger/list",
+			"style": {
+				"navigationStyle": "custom",
+				"navigationBarTitleText": "账本"
+			}
+		},
+		{
+			"path": "pages/ledger/create",
+			"style": {
+				"navigationStyle": "custom",
+				"navigationBarTitleText": "新建账本"
 			}
 		}
 	],
 	"globalStyle": {
-		"navigationBarTextStyle": "white",
-		"navigationBarTitleText": "祝福",
-		"navigationBarBackgroundColor": "#e93c50",
-		"backgroundColor": "#f6f3ee",
-		"backgroundTextStyle": "light"
+		"navigationBarTextStyle": "black",
+		"navigationBarTitleText": "轻记账",
+		"navigationBarBackgroundColor": "#fafaf9",
+		"backgroundColor": "#fafaf9"
 	}
 }
