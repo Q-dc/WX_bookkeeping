@@ -1,7 +1,7 @@
 <template>
 	<!-- 新建账本 -->
 	<view class="page">
-		<view class="header" :style="headerStyle">
+		<view class="header" :style="{ paddingTop: headerPaddingTop + 'px' }">
 			<view class="nav" :style="{ height: navBarHeight + 'px' }">
 				<text class="nav-left" @tap="back">取消</text>
 				<text class="nav-title">新建账本</text>
@@ -10,7 +10,7 @@
 
 		<view class="sec">
 			<text class="sec-title">账本名称</text>
-			<input class="input" placeholder="请输入账本名称" :value="name" @input="onName" maxlength="20" />
+			<input class="input" placeholder="请输入账本名称" :value="name" @input="onName" />
 		</view>
 
 		<view class="sec">
@@ -53,8 +53,8 @@
 		</view>
 
 		<view class="footer">
-			<button class="save-btn" :class="{ on: !!name.trim() }" :disabled="!name.trim() || saving" @tap="save">
-				{{ saving ? '保存中...' : '保存' }}
+			<button class="save-btn" :class="{ on: !!name.trim() }" :disabled="!name.trim()" @tap="save">
+				保存
 			</button>
 		</view>
 	</view>
@@ -70,12 +70,10 @@ export default {
 	data() {
 		return {
 			headerPaddingTop: 20,
-			headerPaddingRight: 87,
 			navBarHeight: 44,
 			name: '',
 			selectedIcon: 0,
 			selectedColor: 0,
-			saving: false,
 			icons: ['book', 'card', 'banknote', 'pie', 'home', 'car', 'plane', 'gift', 'heart', 'star', 'folder', 'briefcase', 'grad'],
 			colors: [
 				{ key: 'blue', hex: '#3b82f6', bg: '#dbeafe' },
@@ -89,14 +87,6 @@ export default {
 			]
 		}
 	},
-	computed: {
-		headerStyle() {
-			return {
-				paddingTop: this.headerPaddingTop + 'px',
-				paddingRight: this.headerPaddingRight + 'px'
-			}
-		}
-	},
 	async onLoad() {
 		if (!isLoggedIn()) {
 			uni.reLaunch({ url: '/pages/login/login' })
@@ -105,7 +95,6 @@ export default {
 		await restoreSession()
 		const safe = getCapsuleSafeArea()
 		this.headerPaddingTop = safe.headerPaddingTop
-		this.headerPaddingRight = safe.headerPaddingRight
 		this.navBarHeight = safe.navBarHeight
 	},
 	methods: {
@@ -117,11 +106,9 @@ export default {
 			uni.navigateBack()
 		},
 		async save() {
-			if (this.saving) return
 			if (!this.name.trim()) {
 				return uni.showToast({ title: '请输入名称', icon: 'none' })
 			}
-			this.saving = true
 			uni.showLoading({ title: '保存中' })
 			const { error } = await createLedger({
 				name: this.name.trim(),
@@ -129,7 +116,6 @@ export default {
 				color: this.colors[this.selectedColor].key
 			})
 			uni.hideLoading()
-			this.saving = false
 			if (error) {
 				return uni.showToast({ title: error.message || '保存失败', icon: 'none' })
 			}
@@ -148,7 +134,6 @@ export default {
 	box-sizing: border-box;
 }
 .header {
-	padding-left: 16px;
 	padding-bottom: 8px;
 	box-sizing: border-box;
 }
@@ -156,13 +141,14 @@ export default {
 	position: relative;
 	display: flex;
 	align-items: center;
+	width: 100%;
 }
 .nav-left {
 	position: relative;
 	z-index: 2;
 	font-size: 15px;
 	color: #78716c;
-	padding: 8px 4px;
+	padding: 8px 16px;
 }
 .nav-title {
 	position: absolute;
@@ -198,7 +184,7 @@ export default {
 }
 .icon-item {
 	width: 25%;
-	height: 52px;
+	height: 56px;
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -237,13 +223,13 @@ export default {
 	gap: 12px;
 }
 .preview-icon {
-	width: 64px;
-	height: 64px;
+	width: 72px;
+	height: 72px;
 	border-radius: 50%;
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	font-size: 30px;
+	font-size: 34px;
 }
 .preview-name {
 	font-size: 20px;

@@ -1,21 +1,16 @@
 <template>
-	<!-- 个人中心：修改头像、用户名，底部保存 -->
+	<!-- 个人中心：修改头像、用户名 -->
 	<view class="page">
-		<view
-			class="header"
-			:style="{
-				paddingTop: headerPaddingTop + 'px',
-				paddingRight: headerPaddingRight + 'px'
-			}"
-		>
-			<text class="link" @tap="back">‹ 返回</text>
-			<text class="title">个人中心</text>
-			<view class="link-placeholder"></view>
+		<view class="header" :style="{ paddingTop: headerPaddingTop + 'px' }">
+			<view class="nav" :style="{ height: navBarHeight + 'px' }">
+				<text class="nav-left" @tap="back">‹ 返回</text>
+				<text class="nav-title">个人中心</text>
+			</view>
 		</view>
 
 		<view class="card">
 			<button class="avatar-btn" open-type="chooseAvatar" @chooseavatar="onChooseAvatar">
-				<image v-if="avatarUrl" class="avatar" :src="avatarUrl" mode="aspectFill" />
+				<image v-if="avatarUrl" class="avatar" :src="avatarUrl" mode="aspectFill" @error="onAvatarError" />
 				<view v-else class="avatar placeholder">选头像</view>
 			</button>
 			<text class="hint">点击更换头像</text>
@@ -38,7 +33,6 @@
 			<text class="phone">{{ phone || '—' }}</text>
 		</view>
 
-		<!-- 底部保存：调用 updateUserProfile 写入 profiles + wechat_users -->
 		<view class="footer">
 			<button
 				class="save-btn"
@@ -67,18 +61,17 @@ export default {
 	data() {
 		return {
 			headerPaddingTop: 20,
-			headerPaddingRight: 16,
-			nickname: '', // 当前编辑昵称
-			avatarUrl: '', // 预览头像（本地临时路径或网络地址）
-			localAvatar: '', // 待上传的本地头像路径
-			phone: '', // 业务唯一 ID（手机号，只读）
-			originNickname: '', // 进入页时的原始昵称
-			originAvatar: '', // 进入页时的原始头像
+			navBarHeight: 44,
+			nickname: '',
+			avatarUrl: '',
+			localAvatar: '',
+			phone: '',
+			originNickname: '',
+			originAvatar: '',
 			saving: false
 		}
 	},
 	computed: {
-		/** 是否有可保存的修改 */
 		canSave() {
 			const name = String(this.nickname || '').trim()
 			if (!name) return false
@@ -95,11 +88,10 @@ export default {
 		await restoreSession()
 		const safe = getCapsuleSafeArea()
 		this.headerPaddingTop = safe.headerPaddingTop
-		this.headerPaddingRight = safe.headerPaddingRight
+		this.navBarHeight = safe.navBarHeight
 		await this.loadProfile()
 	},
 	methods: {
-		/** 加载资料 */
 		async loadProfile() {
 			const p = (await refreshLocalProfile()) || getLocalProfile() || {}
 			this.nickname = p.nickname || ''
@@ -112,25 +104,18 @@ export default {
 		back() {
 			uni.navigateBack({ fail: () => uni.reLaunch({ url: '/pages/settings/settings' }) })
 		},
-		/** 选择微信头像 */
 		onChooseAvatar(e) {
 			const url = (e.detail && e.detail.avatarUrl) || ''
 			if (!url) return
 			this.avatarUrl = url
-			this.localAvatar = url // 标记需上传
+			this.localAvatar = url
 		},
-		/** 输入用户名 */
+		onAvatarError() {
+			this.avatarUrl = ''
+		},
 		onNick(e) {
 			this.nickname = String((e.detail && e.detail.value) || '')
 		},
-		/**
-		 * 底部保存按钮
-		 * 流程：校验 → 恢复会话 → updateUserProfile
-		 *   1) 若有 localAvatar：uni.uploadFile → Storage avatars
-		 *   2) update profiles（auth uuid）
-		 *   3) sync wechat_users（按 phone 唯一 ID）
-		 *   4) 写本地缓存 → 返回设置页
-		 */
 		async onSave() {
 			if (this.saving) return
 			const name = String(this.nickname || '').trim()
@@ -150,22 +135,16 @@ export default {
 					nickname: name,
 					localAvatar: this.localAvatar || ''
 				})
-				// 用接口返回刷新页面状态
 				this.nickname = next.nickname || name
 				this.avatarUrl = next.avatar_url || this.avatarUrl
 				this.originNickname = this.nickname
 				this.originAvatar = this.avatarUrl
 				this.localAvatar = ''
-
 				uni.showToast({ title: '保存成功', icon: 'success' })
 				setTimeout(() => this.back(), 500)
 			} catch (e) {
 				console.error('[profile.save]', e)
-				uni.showToast({
-					title: e.message || '保存失败',
-					icon: 'none',
-					duration: 3000
-				})
+				uni.showToast({ title: e.message || '保存失败', icon: 'none', duration: 3000 })
 			} finally {
 				uni.hideLoading()
 				this.saving = false
@@ -179,28 +158,36 @@ export default {
 .page {
 	min-height: 100vh;
 	background: #fafaf9;
-	padding: 0 24px calc(100px + env(safe-area-inset-bottom));
+	padding: 0 20px calc(100px + env(safe-area-inset-bottom));
 	box-sizing: border-box;
 }
 .header {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	padding: 12px 0 20px;
+	margin: 0 -20px;
+	padding-bottom: 12px;
 	box-sizing: border-box;
 }
-.title {
+.nav {
+	position: relative;
+	display: flex;
+	align-items: center;
+	width: 100%;
+}
+.nav-left {
+	position: relative;
+	z-index: 2;
+	font-size: 15px;
+	color: #78716c;
+	padding: 8px 16px;
+}
+.nav-title {
+	position: absolute;
+	left: 0;
+	right: 0;
+	text-align: center;
 	font-size: 17px;
 	font-weight: 600;
 	color: #292524;
-}
-.link {
-	font-size: 15px;
-	color: #78716c;
-	min-width: 48px;
-}
-.link-placeholder {
-	min-width: 48px;
+	pointer-events: none;
 }
 .card {
 	background: #fff;
@@ -209,7 +196,7 @@ export default {
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	margin-bottom: 20px;
+	margin-bottom: 16px;
 }
 .avatar-btn {
 	padding: 0;
@@ -268,7 +255,7 @@ export default {
 	left: 0;
 	right: 0;
 	bottom: 0;
-	padding: 12px 24px calc(12px + env(safe-area-inset-bottom));
+	padding: 12px 20px calc(12px + env(safe-area-inset-bottom));
 	background: rgba(250, 250, 249, 0.96);
 	border-top: 1px solid #f5f5f4;
 	box-sizing: border-box;

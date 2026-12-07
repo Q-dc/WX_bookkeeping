@@ -1,7 +1,7 @@
 <template>
 	<!-- 账本列表 -->
 	<view class="page">
-		<view class="header" :style="headerStyle">
+		<view class="header" :style="{ paddingTop: headerPaddingTop + 'px' }">
 			<view class="nav" :style="{ height: navBarHeight + 'px' }">
 				<text class="nav-left" @tap="back">‹ 返回</text>
 				<text class="nav-title">账本</text>
@@ -69,18 +69,9 @@ export default {
 	data() {
 		return {
 			headerPaddingTop: 20,
-			headerPaddingRight: 87,
 			navBarHeight: 44,
 			ledgers: [],
 			currentId: ''
-		}
-	},
-	computed: {
-		headerStyle() {
-			return {
-				paddingTop: this.headerPaddingTop + 'px',
-				paddingRight: this.headerPaddingRight + 'px'
-			}
 		}
 	},
 	async onShow() {
@@ -91,7 +82,6 @@ export default {
 		await restoreSession()
 		const safe = getCapsuleSafeArea()
 		this.headerPaddingTop = safe.headerPaddingTop
-		this.headerPaddingRight = safe.headerPaddingRight
 		this.navBarHeight = safe.navBarHeight
 		this.currentId = getCurrentLedgerId()
 		const { data } = await fetchLedgers()
@@ -127,7 +117,6 @@ export default {
 	box-sizing: border-box;
 }
 .header {
-	padding-left: 16px;
 	padding-bottom: 8px;
 	box-sizing: border-box;
 }
@@ -135,13 +124,14 @@ export default {
 	position: relative;
 	display: flex;
 	align-items: center;
+	width: 100%;
 }
 .nav-left {
 	position: relative;
 	z-index: 2;
 	color: #3b82f6;
 	font-size: 15px;
-	padding: 8px 4px;
+	padding: 8px 16px;
 }
 .nav-title {
 	position: absolute;

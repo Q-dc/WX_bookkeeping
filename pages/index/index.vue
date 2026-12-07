@@ -104,7 +104,7 @@ export default {
 	data() {
 		return {
 			headerPaddingTop: 20,
-			headerPaddingRight: 16,
+			headerPaddingRight: 87,
 			navBarHeight: 44,
 			keyword: '',
 			ledgerName: '默认账本',
@@ -174,7 +174,7 @@ export default {
 	top: 0;
 	z-index: 40;
 	background: rgba(250, 250, 249, 0.92);
-	padding-left: 24px;
+	padding-left: 20px;
 	padding-bottom: 16px;
 	box-sizing: border-box;
 }
@@ -187,7 +187,8 @@ export default {
 	display: flex;
 	align-items: center;
 	gap: 4px;
-	max-width: 100%;
+	max-width: 70%;
+	min-width: 0;
 }
 .ledger-name {
 	font-size: 22px;
@@ -230,6 +231,7 @@ export default {
 }
 .sum-item {
 	flex: 1;
+	min-width: 0;
 	display: flex;
 	flex-direction: column;
 	gap: 4px;
@@ -243,9 +245,12 @@ export default {
 	color: #f59e0b;
 }
 .sum-val {
-	font-size: 16px;
+	font-size: 15px;
 	font-weight: 600;
 	color: #292524;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 .list {
 	padding: 0 24px;
@@ -267,6 +272,12 @@ export default {
 	color: #a8a29e;
 	display: flex;
 	gap: 10px;
+	min-width: 0;
+	max-width: 62%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	justify-content: flex-end;
 }
 .card {
 	background: #fff;
@@ -295,6 +306,7 @@ export default {
 }
 .tx-main {
 	flex: 1;
+	min-width: 0;
 	display: flex;
 	flex-direction: column;
 }
@@ -302,16 +314,28 @@ export default {
 	font-size: 15px;
 	font-weight: 500;
 	color: #292524;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 .tx-sub {
 	font-size: 12px;
 	color: #a8a29e;
 	margin-top: 2px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 .tx-amt {
-	font-size: 17px;
+	flex-shrink: 0;
+	max-width: 42%;
+	font-size: 16px;
 	font-weight: 600;
 	color: #292524;
+	text-align: right;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 .tx-amt.income {
 	color: #10b981;

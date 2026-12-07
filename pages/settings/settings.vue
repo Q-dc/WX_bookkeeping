@@ -8,7 +8,9 @@
 				paddingRight: headerPaddingRight + 'px'
 			}"
 		>
-			<text class="title">设置</text>
+			<view class="nav" :style="{ height: navBarHeight + 'px' }">
+				<text class="nav-title">设置</text>
+			</view>
 		</view>
 
 		<!-- 用户：点击进入个人中心 -->
@@ -109,7 +111,8 @@ export default {
 	data() {
 		return {
 			headerPaddingTop: 20,
-			headerPaddingRight: 16,
+			headerPaddingRight: 87,
+			navBarHeight: 44,
 			profile: {},
 			ledgerName: '默认账本'
 		}
@@ -123,6 +126,7 @@ export default {
 		const safe = getCapsuleSafeArea()
 		this.headerPaddingTop = safe.headerPaddingTop
 		this.headerPaddingRight = safe.headerPaddingRight
+		this.navBarHeight = safe.navBarHeight
 		// 优先读服务器最新资料，避免返回后仍显示旧昵称/头像
 		this.profile = (await refreshLocalProfile()) || getLocalProfile() || {}
 		const { data: ledgers } = await fetchLedgers()
@@ -176,14 +180,23 @@ export default {
 	padding-bottom: 110px;
 }
 .header {
-	padding: 12px 24px 8px;
-	padding-left: 24px;
+	padding: 0 0 8px 20px;
 	box-sizing: border-box;
 }
-.title {
-	font-size: 28px;
-	font-weight: 700;
+.nav {
+	position: relative;
+	display: flex;
+	align-items: center;
+}
+.nav-title {
+	position: absolute;
+	left: 0;
+	right: 0;
+	text-align: center;
+	font-size: 17px;
+	font-weight: 600;
 	color: #292524;
+	pointer-events: none;
 }
 .user-card {
 	margin: 8px 16px 16px;
@@ -196,6 +209,7 @@ export default {
 }
 .user-meta {
 	flex: 1;
+	min-width: 0;
 }
 .avatar {
 	width: 52px;
@@ -215,10 +229,16 @@ export default {
 	font-weight: 600;
 	color: #292524;
 	display: block;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 .openid {
 	font-size: 12px;
 	color: #a8a29e;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 .sec {
 	padding: 0 16px 16px;
@@ -264,8 +284,13 @@ export default {
 }
 .row-label.rose { color: #f43f5e; }
 .row-val {
+	max-width: 48%;
 	font-size: 13px;
 	color: #a8a29e;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	text-align: right;
 }
 .arrow {
 	font-size: 20px;

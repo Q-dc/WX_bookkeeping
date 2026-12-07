@@ -1,10 +1,10 @@
 <template>
 	<!-- 记一笔 -->
 	<view class="page">
-		<view class="header" :style="headerStyle">
+		<view class="header" :style="{ paddingTop: headerPaddingTop + 'px' }">
 			<view class="nav" :style="{ height: navBarHeight + 'px' }">
+				<!-- 左侧按钮避开内容，标题整屏居中 -->
 				<text class="nav-left" @tap="back">取消</text>
-				<!-- 相对屏幕水平居中，不受左右不对称影响 -->
 				<text class="nav-title">记账</text>
 			</view>
 		</view>
@@ -72,7 +72,6 @@ export default {
 	data() {
 		return {
 			headerPaddingTop: 20,
-			headerPaddingRight: 87,
 			navBarHeight: 44,
 			type: 'expense',
 			amount: '',
@@ -83,12 +82,6 @@ export default {
 		}
 	},
 	computed: {
-		headerStyle() {
-			return {
-				paddingTop: this.headerPaddingTop + 'px',
-				paddingRight: this.headerPaddingRight + 'px'
-			}
-		},
 		/** 金额位数多时缩小字号，避免截断 */
 		isLongAmount() {
 			return String(this.amount || '').replace(/\./g, '').length >= 7
@@ -102,7 +95,6 @@ export default {
 		await restoreSession()
 		const safe = getCapsuleSafeArea()
 		this.headerPaddingTop = safe.headerPaddingTop
-		this.headerPaddingRight = safe.headerPaddingRight
 		this.navBarHeight = safe.navBarHeight
 		this.loadCats()
 	},
@@ -170,7 +162,6 @@ export default {
 	box-sizing: border-box;
 }
 .header {
-	padding-left: 16px;
 	padding-bottom: 8px;
 	box-sizing: border-box;
 }
@@ -178,13 +169,14 @@ export default {
 	position: relative;
 	display: flex;
 	align-items: center;
+	width: 100%;
 }
 .nav-left {
 	position: relative;
 	z-index: 2;
 	font-size: 15px;
 	color: #78716c;
-	padding: 8px 4px;
+	padding: 8px 16px;
 }
 .nav-title {
 	position: absolute;

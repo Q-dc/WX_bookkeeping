@@ -8,10 +8,12 @@
 				paddingRight: headerPaddingRight + 'px'
 			}"
 		>
-			<text class="title">统计</text>
-			<view class="ledger-chip" @tap="goLedgers">
-				<text>📒 {{ ledgerName }}</text>
-				<text class="chev">▼</text>
+			<view class="nav" :style="{ height: navBarHeight + 'px' }">
+				<text class="nav-title">统计</text>
+				<view class="ledger-chip" @tap="goLedgers">
+					<text class="ledger-text">📒 {{ ledgerName }}</text>
+					<text class="chev">▼</text>
+				</view>
 			</view>
 		</view>
 
@@ -75,7 +77,8 @@ export default {
 	data() {
 		return {
 			headerPaddingTop: 20,
-			headerPaddingRight: 16,
+			headerPaddingRight: 87,
+			navBarHeight: 44,
 			ledgerName: '默认账本',
 			period: 'month',
 			type: 'expense',
@@ -96,6 +99,7 @@ export default {
 		const safe = getCapsuleSafeArea()
 		this.headerPaddingTop = safe.headerPaddingTop
 		this.headerPaddingRight = safe.headerPaddingRight
+		this.navBarHeight = safe.navBarHeight
 		this.reload()
 	},
 	methods: {
@@ -133,23 +137,32 @@ export default {
 	padding-bottom: 100px;
 }
 .header {
-	display: flex;
-	justify-content: space-between;
-	align-items: center;
-	padding: 12px 24px 16px;
-	padding-left: 24px;
+	padding: 0 0 12px 20px;
 	box-sizing: border-box;
 	position: sticky;
 	top: 0;
 	background: rgba(250, 250, 249, 0.92);
 	z-index: 10;
 }
-.title {
-	font-size: 22px;
+.nav {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+}
+.nav-title {
+	position: absolute;
+	left: 0;
+	right: 0;
+	text-align: center;
+	font-size: 17px;
 	font-weight: 600;
 	color: #292524;
+	pointer-events: none;
 }
 .ledger-chip {
+	position: relative;
+	z-index: 2;
 	display: flex;
 	align-items: center;
 	gap: 4px;
@@ -159,8 +172,13 @@ export default {
 	border: 1px solid #e7e5e4;
 	font-size: 13px;
 	color: #57534e;
-	max-width: 46%;
+	max-width: 42%;
+	min-width: 0;
+}
+.ledger-text {
 	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 .chev {
 	font-size: 10px;
@@ -219,10 +237,13 @@ export default {
 }
 .total-val {
 	display: block;
-	font-size: 32px;
+	font-size: 30px;
 	font-weight: 700;
 	color: #292524;
 	margin: 8px 0 4px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 .total-count {
 	font-size: 12px;
@@ -244,26 +265,33 @@ export default {
 .bar-row {
 	display: flex;
 	align-items: center;
-	gap: 8px;
+	gap: 6px;
 	margin-bottom: 12px;
+	min-width: 0;
 }
 .bar-left {
 	display: flex;
 	align-items: center;
 	gap: 6px;
-	width: 56px;
+	width: 52px;
+	flex-shrink: 0;
 }
 .dot {
 	width: 10px;
 	height: 10px;
 	border-radius: 50%;
+	flex-shrink: 0;
 }
 .bar-name {
 	font-size: 12px;
 	color: #44403c;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 .bar-track {
 	flex: 1;
+	min-width: 0;
 	height: 8px;
 	background: #f5f5f4;
 	border-radius: 999px;
@@ -274,17 +302,22 @@ export default {
 	border-radius: 999px;
 }
 .bar-pct {
-	width: 42px;
+	width: 40px;
+	flex-shrink: 0;
 	text-align: right;
-	font-size: 12px;
+	font-size: 11px;
 	color: #a8a29e;
 }
 .bar-amt {
-	width: 70px;
+	width: 72px;
+	flex-shrink: 0;
 	text-align: right;
-	font-size: 12px;
+	font-size: 11px;
 	font-weight: 600;
 	color: #292524;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 .empty {
 	text-align: center;
