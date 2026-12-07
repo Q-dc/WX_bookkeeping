@@ -1,7 +1,13 @@
 <template>
 	<!-- 个人中心：修改头像、用户名，底部保存 -->
 	<view class="page">
-		<view class="header" :style="{ paddingTop: statusBar + 'px' }">
+		<view
+			class="header"
+			:style="{
+				paddingTop: headerPaddingTop + 'px',
+				paddingRight: headerPaddingRight + 'px'
+			}"
+		>
 			<text class="link" @tap="back">‹ 返回</text>
 			<text class="title">个人中心</text>
 			<view class="link-placeholder"></view>
@@ -55,11 +61,13 @@ import {
 	updateUserProfile,
 	refreshLocalProfile
 } from '@/api/auth.js'
+import { getCapsuleSafeArea } from '@/utils/safe-area.js'
 
 export default {
 	data() {
 		return {
-			statusBar: 20,
+			headerPaddingTop: 20,
+			headerPaddingRight: 16,
 			nickname: '', // 当前编辑昵称
 			avatarUrl: '', // 预览头像（本地临时路径或网络地址）
 			localAvatar: '', // 待上传的本地头像路径
@@ -85,7 +93,9 @@ export default {
 			return
 		}
 		await restoreSession()
-		this.statusBar = uni.getSystemInfoSync().statusBarHeight || 20
+		const safe = getCapsuleSafeArea()
+		this.headerPaddingTop = safe.headerPaddingTop
+		this.headerPaddingRight = safe.headerPaddingRight
 		await this.loadProfile()
 	},
 	methods: {
@@ -177,6 +187,7 @@ export default {
 	align-items: center;
 	justify-content: space-between;
 	padding: 12px 0 20px;
+	box-sizing: border-box;
 }
 .title {
 	font-size: 17px;

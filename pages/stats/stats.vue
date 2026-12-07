@@ -1,7 +1,13 @@
 <template>
 	<!-- 统计页 -->
 	<view class="page">
-		<view class="header" :style="{ paddingTop: statusBar + 'px' }">
+		<view
+			class="header"
+			:style="{
+				paddingTop: headerPaddingTop + 'px',
+				paddingRight: headerPaddingRight + 'px'
+			}"
+		>
 			<text class="title">统计</text>
 			<view class="ledger-chip" @tap="goLedgers">
 				<text>📒 {{ ledgerName }}</text>
@@ -62,12 +68,14 @@ import { isLoggedIn, restoreSession, getLocalProfile } from '@/api/auth.js'
 import { fetchLedgers, getCurrentLedgerId } from '@/api/ledger.js'
 import { fetchStats } from '@/api/record.js'
 import { money } from '@/utils/format.js'
+import { getCapsuleSafeArea } from '@/utils/safe-area.js'
 
 export default {
 	components: { TabBar },
 	data() {
 		return {
-			statusBar: 20,
+			headerPaddingTop: 20,
+			headerPaddingRight: 16,
 			ledgerName: '默认账本',
 			period: 'month',
 			type: 'expense',
@@ -85,7 +93,9 @@ export default {
 			return
 		}
 		await restoreSession()
-		this.statusBar = uni.getSystemInfoSync().statusBarHeight || 20
+		const safe = getCapsuleSafeArea()
+		this.headerPaddingTop = safe.headerPaddingTop
+		this.headerPaddingRight = safe.headerPaddingRight
 		this.reload()
 	},
 	methods: {
@@ -127,6 +137,8 @@ export default {
 	justify-content: space-between;
 	align-items: center;
 	padding: 12px 24px 16px;
+	padding-left: 24px;
+	box-sizing: border-box;
 	position: sticky;
 	top: 0;
 	background: rgba(250, 250, 249, 0.92);
@@ -147,6 +159,8 @@ export default {
 	border: 1px solid #e7e5e4;
 	font-size: 13px;
 	color: #57534e;
+	max-width: 46%;
+	overflow: hidden;
 }
 .chev {
 	font-size: 10px;

@@ -1,7 +1,13 @@
 <template>
 	<!-- 设置页 -->
 	<view class="page">
-		<view class="header" :style="{ paddingTop: statusBar + 'px' }">
+		<view
+			class="header"
+			:style="{
+				paddingTop: headerPaddingTop + 'px',
+				paddingRight: headerPaddingRight + 'px'
+			}"
+		>
 			<text class="title">设置</text>
 		</view>
 
@@ -96,12 +102,14 @@ import TabBar from '@/components/tab-bar.vue'
 import { isLoggedIn, restoreSession, getLocalProfile, refreshLocalProfile, logout } from '@/api/auth.js'
 import { fetchLedgers, getCurrentLedgerId } from '@/api/ledger.js'
 import { clearAllRecords } from '@/api/record.js'
+import { getCapsuleSafeArea } from '@/utils/safe-area.js'
 
 export default {
 	components: { TabBar },
 	data() {
 		return {
-			statusBar: 20,
+			headerPaddingTop: 20,
+			headerPaddingRight: 16,
 			profile: {},
 			ledgerName: '默认账本'
 		}
@@ -112,7 +120,9 @@ export default {
 			return
 		}
 		await restoreSession()
-		this.statusBar = uni.getSystemInfoSync().statusBarHeight || 20
+		const safe = getCapsuleSafeArea()
+		this.headerPaddingTop = safe.headerPaddingTop
+		this.headerPaddingRight = safe.headerPaddingRight
 		// 优先读服务器最新资料，避免返回后仍显示旧昵称/头像
 		this.profile = (await refreshLocalProfile()) || getLocalProfile() || {}
 		const { data: ledgers } = await fetchLedgers()
@@ -167,6 +177,8 @@ export default {
 }
 .header {
 	padding: 12px 24px 8px;
+	padding-left: 24px;
+	box-sizing: border-box;
 }
 .title {
 	font-size: 28px;

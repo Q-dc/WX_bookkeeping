@@ -1,13 +1,18 @@
 <template>
-	<!-- 账单首页 -->
+	<!-- 账单首页：避开微信右上角胶囊 -->
 	<view class="page">
-		<view class="header" :style="{ paddingTop: statusBar + 'px' }">
-			<view class="header-row">
+		<view
+			class="header"
+			:style="{
+				paddingTop: headerPaddingTop + 'px',
+				paddingRight: headerPaddingRight + 'px'
+			}"
+		>
+			<view class="header-row" :style="{ minHeight: navBarHeight + 'px' }">
 				<view class="ledger-switch" @tap="goLedgers">
 					<text class="ledger-name">{{ ledgerName }}</text>
 					<text class="chev">▼</text>
 				</view>
-				<view class="add-btn" @tap="goAdd">＋</view>
 			</view>
 			<view class="search-wrap">
 				<text class="search-icon">🔍</text>
@@ -71,7 +76,16 @@
 				</view>
 			</view>
 		</view>
-		<view v-else class="empty">暂无账单，点右上角记一笔</view>
+		<view v-else class="empty">
+			<text class="empty-text">暂无账单</text>
+			<button class="empty-btn" @tap="goAdd">记一笔</button>
+		</view>
+
+		<!-- 悬浮记一笔：放在底部导航上方，避开胶囊 -->
+		<view class="fab" @tap="goAdd">
+			<text class="fab-plus">＋</text>
+			<text class="fab-label">记一笔</text>
+		</view>
 
 		<tab-bar current="/pages/index/index" />
 	</view>
@@ -83,12 +97,15 @@ import { restoreSession, isLoggedIn, getLocalProfile } from '@/api/auth.js'
 import { fetchLedgers, getCurrentLedgerId } from '@/api/ledger.js'
 import { fetchRecords, fetchMonthSummary } from '@/api/record.js'
 import { money, timeLabel, groupByDay, iconEmoji } from '@/utils/format.js'
+import { getCapsuleSafeArea } from '@/utils/safe-area.js'
 
 export default {
 	components: { TabBar },
 	data() {
 		return {
-			statusBar: 20,
+			headerPaddingTop: 20,
+			headerPaddingRight: 16,
+			navBarHeight: 44,
 			keyword: '',
 			ledgerName: '默认账本',
 			summary: { income: 0, expense: 0, balance: 0 },
@@ -102,8 +119,10 @@ export default {
 			return
 		}
 		await restoreSession()
-		const sys = uni.getSystemInfoSync()
-		this.statusBar = sys.statusBarHeight || 20
+		const safe = getCapsuleSafeArea()
+		this.headerPaddingTop = safe.headerPaddingTop
+		this.headerPaddingRight = safe.headerPaddingRight
+		this.navBarHeight = safe.navBarHeight
 		this.loadAll()
 	},
 	methods: {
@@ -113,7 +132,7 @@ export default {
 		async loadAll() {
 			uni.showLoading({ title: '加载中' })
 			try {
-				const profile = getLocalProfile()
+				getLocalProfile()
 				const { data: ledgers } = await fetchLedgers()
 				const lid = getCurrentLedgerId()
 				const cur = (ledgers || []).find((l) => l.id === lid) || (ledgers || [])[0]
@@ -148,49 +167,44 @@ export default {
 .page {
 	min-height: 100vh;
 	background: #fafaf9;
-	padding-bottom: 100px;
+	padding-bottom: 120px;
 }
 .header {
 	position: sticky;
 	top: 0;
 	z-index: 40;
 	background: rgba(250, 250, 249, 0.92);
-	padding: 12px 24px 16px;
+	padding-left: 24px;
+	padding-bottom: 16px;
+	box-sizing: border-box;
 }
 .header-row {
 	display: flex;
-	justify-content: space-between;
 	align-items: center;
-	margin-bottom: 16px;
+	margin-bottom: 12px;
 }
 .ledger-switch {
 	display: flex;
 	align-items: center;
 	gap: 4px;
+	max-width: 100%;
 }
 .ledger-name {
 	font-size: 22px;
 	font-weight: 600;
 	color: #292524;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 .chev {
 	font-size: 10px;
 	color: #a8a29e;
-}
-.add-btn {
-	width: 40px;
-	height: 40px;
-	border-radius: 50%;
-	background: #f59e0b;
-	color: #fff;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	font-size: 24px;
-	box-shadow: 0 8px 20px rgba(245, 158, 11, 0.3);
+	flex-shrink: 0;
 }
 .search-wrap {
 	position: relative;
+	margin-right: 8px;
 }
 .search-icon {
 	position: absolute;
@@ -303,9 +317,46 @@ export default {
 	color: #10b981;
 }
 .empty {
-	text-align: center;
-	color: #a8a29e;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
 	padding: 60px 24px;
+}
+.empty-text {
+	color: #a8a29e;
 	font-size: 14px;
+	margin-bottom: 16px;
+}
+.empty-btn {
+	width: 140px;
+	height: 40px;
+	line-height: 40px;
+	background: #f59e0b;
+	color: #fff;
+	border-radius: 999px;
+	font-size: 15px;
+	font-weight: 600;
+}
+.fab {
+	position: fixed;
+	right: 20px;
+	bottom: calc(88px + env(safe-area-inset-bottom));
+	z-index: 45;
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	padding: 12px 18px;
+	background: #f59e0b;
+	color: #fff;
+	border-radius: 999px;
+	box-shadow: 0 10px 24px rgba(245, 158, 11, 0.35);
+}
+.fab-plus {
+	font-size: 20px;
+	line-height: 1;
+}
+.fab-label {
+	font-size: 14px;
+	font-weight: 600;
 }
 </style>

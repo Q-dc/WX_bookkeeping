@@ -1,10 +1,11 @@
 <template>
 	<!-- 账本列表 -->
 	<view class="page">
-		<view class="header" :style="{ paddingTop: statusBar + 'px' }">
-			<text class="link" @tap="back">‹ 返回</text>
-			<text class="title">账本</text>
-			<text class="link blue" @tap="goCreate">＋</text>
+		<view class="header" :style="headerStyle">
+			<view class="nav" :style="{ height: navBarHeight + 'px' }">
+				<text class="nav-left" @tap="back">‹ 返回</text>
+				<text class="nav-title">账本</text>
+			</view>
 		</view>
 
 		<view class="list">
@@ -41,7 +42,9 @@
 			</view>
 		</view>
 
-		<button class="new-btn" @tap="goCreate">＋ 新建账本</button>
+		<view class="footer">
+			<button class="new-btn" @tap="goCreate">＋ 新建账本</button>
+		</view>
 	</view>
 </template>
 
@@ -49,6 +52,7 @@
 import { isLoggedIn, restoreSession } from '@/api/auth.js'
 import { fetchLedgers, setCurrentLedger, getCurrentLedgerId } from '@/api/ledger.js'
 import { money, iconEmoji } from '@/utils/format.js'
+import { getCapsuleSafeArea } from '@/utils/safe-area.js'
 
 const COLOR_BG = {
 	blue: '#dbeafe',
@@ -64,9 +68,19 @@ const COLOR_BG = {
 export default {
 	data() {
 		return {
-			statusBar: 20,
+			headerPaddingTop: 20,
+			headerPaddingRight: 87,
+			navBarHeight: 44,
 			ledgers: [],
 			currentId: ''
+		}
+	},
+	computed: {
+		headerStyle() {
+			return {
+				paddingTop: this.headerPaddingTop + 'px',
+				paddingRight: this.headerPaddingRight + 'px'
+			}
 		}
 	},
 	async onShow() {
@@ -75,7 +89,10 @@ export default {
 			return
 		}
 		await restoreSession()
-		this.statusBar = uni.getSystemInfoSync().statusBarHeight || 20
+		const safe = getCapsuleSafeArea()
+		this.headerPaddingTop = safe.headerPaddingTop
+		this.headerPaddingRight = safe.headerPaddingRight
+		this.navBarHeight = safe.navBarHeight
 		this.currentId = getCurrentLedgerId()
 		const { data } = await fetchLedgers()
 		this.ledgers = data
@@ -106,67 +123,81 @@ export default {
 .page {
 	min-height: 100vh;
 	background: #fafaf9;
-	padding-bottom: 40px;
+	padding-bottom: calc(100px + env(safe-area-inset-bottom));
+	box-sizing: border-box;
 }
 .header {
-	display: flex;
-	justify-content: space-between;
-	align-items: center;
-	padding: 12px 20px 16px;
+	padding-left: 16px;
+	padding-bottom: 8px;
+	box-sizing: border-box;
 }
-.link {
+.nav {
+	position: relative;
+	display: flex;
+	align-items: center;
+}
+.nav-left {
+	position: relative;
+	z-index: 2;
 	color: #3b82f6;
 	font-size: 15px;
-	width: 56px;
+	padding: 8px 4px;
 }
-.link.blue {
-	text-align: right;
-	font-size: 22px;
-}
-.title {
-	font-size: 18px;
+.nav-title {
+	position: absolute;
+	left: 0;
+	right: 0;
+	text-align: center;
+	font-size: 17px;
 	font-weight: 600;
 	color: #292524;
+	pointer-events: none;
 }
 .list {
-	padding: 8px 24px;
+	padding: 8px 20px;
 }
 .card {
 	background: #fff;
 	border-radius: 24px;
-	padding: 20px;
-	margin-bottom: 14px;
+	padding: 18px;
+	margin-bottom: 12px;
 	border: 1px solid #f5f5f4;
 }
 .card-top {
 	display: flex;
 	align-items: center;
 	gap: 12px;
-	margin-bottom: 16px;
+	margin-bottom: 14px;
 }
 .icon-wrap {
-	width: 52px;
-	height: 52px;
-	border-radius: 18px;
+	width: 48px;
+	height: 48px;
+	border-radius: 16px;
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	font-size: 24px;
+	font-size: 22px;
+	flex-shrink: 0;
 }
 .meta {
 	flex: 1;
+	min-width: 0;
 }
 .name {
 	font-size: 16px;
 	font-weight: 600;
 	color: #292524;
 	display: block;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 .count {
 	font-size: 12px;
 	color: #a8a29e;
 }
 .badge {
+	flex-shrink: 0;
 	font-size: 11px;
 	color: #f59e0b;
 	background: #fffbeb;
@@ -176,10 +207,11 @@ export default {
 .card-bottom {
 	display: flex;
 	border-top: 1px solid #f5f5f4;
-	padding-top: 14px;
+	padding-top: 12px;
 }
 .col {
 	flex: 1;
+	min-width: 0;
 	display: flex;
 	flex-direction: column;
 	gap: 4px;
@@ -192,14 +224,27 @@ export default {
 	font-size: 13px;
 	font-weight: 600;
 	color: #292524;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 .v.green { color: #10b981; }
 .v.rose { color: #f43f5e; }
+.footer {
+	position: fixed;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	padding: 12px 20px calc(12px + env(safe-area-inset-bottom));
+	background: rgba(250, 250, 249, 0.96);
+	border-top: 1px solid #f5f5f4;
+	box-sizing: border-box;
+}
 .new-btn {
-	margin: 8px 24px;
+	width: 100%;
 	height: 48px;
 	line-height: 48px;
-	border-radius: 24px;
+	border-radius: 999px;
 	border: 2px dashed #bfdbfe;
 	background: transparent;
 	color: #3b82f6;
