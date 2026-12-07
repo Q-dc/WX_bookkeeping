@@ -1,7 +1,7 @@
 {
 	"name": "wx-newyear",
 	"version": "1.0.0",
-	"description": "新年项目 - uni-app混合开发（小程序+App）",
+	"description": "新年祝福卡片 - uni-app混合开发（小程序+App）",
 	"main": "main.js",
 	"scripts": {
 		"test": "echo \"Error: no test specified\" && exit 1"

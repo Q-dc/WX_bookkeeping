@@ -18,9 +18,54 @@ export default {
 </script>
 
 <style>
-/* 全局样式 */
+/* 全局页面背景 */
 page {
-	background-color: #f8f8f8;
-	height: 100%;
+	background-color: #f6f3ee;
+	min-height: 100%;
+}
+
+/* 页面容器 */
+.container {
+	background-color: #f6f3ee;
+	min-height: 100vh;
+	text-align: center;
+}
+
+/* 圆形关系/性别图标 */
+.im {
+	width: 60px;
+	height: 60px;
+	border-radius: 30px;
+}
+
+/* 弹性布局 */
+.fx {
+	display: flex;
+}
+
+/* 行内块 */
+.inblo {
+	display: inline-block;
+}
+
+/* 底部固定确定栏 */
+.btnbomm {
+	position: fixed;
+	bottom: 0px;
+	width: 100vw;
+	display: flex;
+	justify-content: center;
+	height: 50px;
+	line-height: 50px;
+	border-top: 1px solid #ccc;
+	background-color: #fff;
+	color: #e93c50;
+	font-size: 20px;
+}
+
+/* 金色提交按钮 */
+.submit-btn {
+	background-color: #d6bc71;
+	color: #fff;
 }
 </style>

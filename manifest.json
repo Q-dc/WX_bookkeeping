@@ -1,7 +1,7 @@
 {
-    "name" : "WX_newyear",
+    "name" : "新年祝福",
     "appid" : "__UNI__A7714C6",
-    "description" : "新年项目 - uni-app混合开发",
+    "description" : "新年祝福卡片 - uni-app混合开发",
     "versionName" : "1.0.0",
     "versionCode" : 100,
     "transformPx" : false,
@@ -21,10 +21,18 @@
                 "permissions" : [
                     "<uses-permission android:name=\"android.permission.INTERNET\"/>",
                     "<uses-permission android:name=\"android.permission.ACCESS_NETWORK_STATE\"/>",
-                    "<uses-permission android:name=\"android.permission.ACCESS_WIFI_STATE\"/>"
+                    "<uses-permission android:name=\"android.permission.ACCESS_WIFI_STATE\"/>",
+                    "<uses-permission android:name=\"android.permission.CAMERA\"/>",
+                    "<uses-permission android:name=\"android.permission.READ_EXTERNAL_STORAGE\"/>",
+                    "<uses-permission android:name=\"android.permission.WRITE_EXTERNAL_STORAGE\"/>"
                 ]
             },
-            "ios" : {},
+            "ios" : {
+                "privacyDescription" : {
+                    "NSCameraUsageDescription" : "需要访问相机用于选择头像",
+                    "NSPhotoLibraryUsageDescription" : "需要访问相册用于选择头像"
+                }
+            },
             "sdkConfigs" : {}
         }
     },

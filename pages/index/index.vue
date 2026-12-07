@@ -1,143 +1,169 @@
 <template>
-	<!-- 首页 -->
+	<!-- 首页：填写称呼、选择关系与性别 -->
 	<view class="container">
-		<!-- 欢迎语 -->
-		<view class="title">{{ motto }}</view>
-		<view class="subtitle">uni-app 混合开发 · 一套代码多端运行</view>
+		<!-- 称呼输入 -->
+		<view class="named">
+			<input
+				:value="inputname"
+				@input="changeToName"
+				maxlength="10"
+				placeholder="怎么称呼TA?(不超过10个字)"
+				class="inpued"
+			/>
+		</view>
 
-		<!-- 用户信息区域 -->
-		<view class="userinfo">
-			<!-- 未获取用户信息时显示按钮 -->
-			<button v-if="!hasUserInfo" class="btn" @tap="getUserProfile">获取头像昵称</button>
-			<!-- 已获取用户信息时显示头像和昵称 -->
-			<view v-else class="user-box" @tap="bindViewTap">
-				<image class="userinfo-avatar" :src="userInfo.avatarUrl" mode="aspectFill"></image>
-				<text class="userinfo-nickname">{{ userInfo.nickName }}</text>
+		<!-- 关系选择 -->
+		<view class="cate">
+			<view class="hd">
+				<text>TA是你的</text>
+			</view>
+			<view class="bd">
+				<view
+					class="inblo vinlo"
+					v-for="(item, index) in relation1"
+					:key="index"
+					@tap="seeted(item.name)"
+				>
+					<view :class="seetname === item.name ? 'imgblo' : 'imgon'">
+						<image :src="item.img" class="im" mode="aspectFill"></image>
+					</view>
+					<view class="imgname">{{ item.name }}</view>
+				</view>
 			</view>
 		</view>
 
-		<!-- 跳转日志 -->
-		<button class="btn btn-outline" @tap="bindViewTap">查看启动日志</button>
+		<!-- 性别选择 -->
+		<view class="sex">
+			<view class="hd">
+				<text>TA的性别</text>
+			</view>
+			<view class="bd">
+				<view
+					class="inblo vinlo"
+					v-for="(item, index) in relation2"
+					:key="index"
+					@tap="sexted(item.name)"
+				>
+					<view :class="sex === item.name ? 'imgblo' : 'imgon'">
+						<image :src="item.img" class="im" mode="aspectFill"></image>
+					</view>
+					<view class="imgname">{{ item.name }}</view>
+				</view>
+			</view>
+		</view>
+
+		<!-- 生成祝福 -->
+		<view class="shened">
+			<button style="width:300px" class="submit-btn" @tap="tobut">捎句祝福话</button>
+		</view>
 	</view>
 </template>
 
 <script>
+import { relationList, genderList } from '@/utils/blessings.js'
+
 // 首页逻辑
 export default {
 	data() {
 		return {
-			motto: 'Hello World', // 欢迎语
-			userInfo: {}, // 用户信息
-			hasUserInfo: false // 是否已获取用户信息
+			relation1: relationList, // 关系列表
+			relation2: genderList, // 性别列表
+			inputname: '', // 对方称呼
+			seetname: '兄妹', // 选中关系
+			sex: '男', // 选中性别
+			selfname: '' // 自己的名称
 		}
 	},
 	methods: {
-		// 跳转到日志页
-		bindViewTap() {
-			uni.navigateTo({
-				url: '/pages/logs/logs'
-			})
+		// 选中关系
+		seeted(name) {
+			this.seetname = name
 		},
-		// 获取用户信息（多端兼容）
-		getUserProfile() {
-			// #ifdef MP-WEIXIN
-			uni.getUserProfile({
-				desc: '展示用户信息',
-				success: (res) => {
-					this.userInfo = res.userInfo
-					this.hasUserInfo = true
-				},
-				fail: (err) => {
-					console.log('获取用户信息失败:', err)
-					uni.showToast({ title: '获取失败', icon: 'none' })
-				}
-			})
-			// #endif
-
-			// #ifndef MP-WEIXIN
-			// App / H5 等端暂用本地模拟数据
-			this.userInfo = {
-				avatarUrl: '/static/logo.png',
-				nickName: '测试用户'
+		// 选中性别
+		sexted(name) {
+			this.sex = name
+		},
+		// 输入称呼
+		changeToName(e) {
+			this.inputname = e.detail.value
+		},
+		// 跳转选择祝福语
+		tobut() {
+			if (!this.inputname) {
+				return uni.showToast({ title: '请输入称呼', icon: 'none' })
 			}
-			this.hasUserInfo = true
-			// #endif
+			if (!this.seetname) {
+				return uni.showToast({ title: '请选择关系', icon: 'none' })
+			}
+			if (!this.sex) {
+				return uni.showToast({ title: '请选择性别', icon: 'none' })
+			}
+			uni.navigateTo({
+				url: `/pages/preview/preview?inputname=${this.inputname}&seetname=${this.seetname}&sex=${this.sex}&selfname=${this.selfname}`
+			})
 		}
 	}
 }
 </script>
 
 <style scoped>
-/* 页面容器 */
-.container {
-	min-height: 100vh;
+/* 称呼区域 */
+.named {
+	padding-top: 20px;
 	display: flex;
-	flex-direction: column;
-	align-items: center;
 	justify-content: center;
-	padding: 40rpx;
-	box-sizing: border-box;
-	background-color: #f8f8f8;
 }
 
-/* 主标题 */
-.title {
-	font-size: 48rpx;
-	font-weight: 600;
-	color: #333;
-	margin-bottom: 16rpx;
+/* 称呼输入框 */
+.inpued {
+	border: 1px solid #d6bc71;
+	width: 300px;
+	height: 36px;
+	border-radius: 4px;
+	background-color: #fff;
+	text-align: left;
+	padding-left: 20px;
 }
 
-/* 副标题 */
-.subtitle {
-	font-size: 28rpx;
-	color: #999;
-	margin-bottom: 80rpx;
+/* 关系区块 */
+.cate {
+	padding: 30px 0px 20px 0px;
+	text-align: center;
 }
 
-/* 用户信息区 */
-.userinfo {
-	margin-bottom: 60rpx;
+/* 区块标题 */
+.hd {
+	color: #6d6d6d;
 }
 
-/* 用户信息已获取后的展示 */
-.user-box {
+/* 选项间距 */
+.vinlo {
+	margin: 10px;
+}
+
+/* 选中态边框 */
+.imgblo {
+	background-color: #d6bc71;
+	padding: 3px 3px 0px 3px;
+	border-radius: 10px;
+}
+
+/* 未选中态 */
+.imgon {
+	padding: 2px 3px;
+	border-radius: 20px;
+}
+
+/* 选项名称 */
+.imgname {
+	margin-top: 5px;
+	color: #666;
+}
+
+/* 底部按钮区 */
+.shened {
+	margin-top: 40px;
 	display: flex;
-	flex-direction: column;
-	align-items: center;
-}
-
-/* 用户头像 */
-.userinfo-avatar {
-	width: 128rpx;
-	height: 128rpx;
-	border-radius: 50%;
-	margin-bottom: 16rpx;
-	background: #eee;
-}
-
-/* 用户昵称 */
-.userinfo-nickname {
-	font-size: 32rpx;
-	color: #333;
-}
-
-/* 主按钮 */
-.btn {
-	width: 400rpx;
-	height: 80rpx;
-	line-height: 80rpx;
-	background: #07c160;
-	color: #fff;
-	font-size: 30rpx;
-	border-radius: 12rpx;
-	margin-bottom: 24rpx;
-}
-
-/* 描边按钮 */
-.btn-outline {
-	background: #fff;
-	color: #07c160;
-	border: 2rpx solid #07c160;
+	justify-content: center;
 }
 </style>

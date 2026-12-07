@@ -3,25 +3,49 @@
 		{
 			"path": "pages/index/index",
 			"style": {
-				"navigationBarTitleText": "首页",
-				"navigationBarBackgroundColor": "#fff",
-				"navigationBarTextStyle": "black"
+				"navigationBarTitleText": "祝福",
+				"navigationBarBackgroundColor": "#e93c50",
+				"navigationBarTextStyle": "white"
 			}
 		},
 		{
-			"path": "pages/logs/logs",
+			"path": "pages/preview/preview",
 			"style": {
-				"navigationBarTitleText": "查看启动日志",
-				"navigationBarBackgroundColor": "#fff",
-				"navigationBarTextStyle": "black"
+				"navigationBarTitleText": "选择祝福语",
+				"navigationBarBackgroundColor": "#e93c50",
+				"navigationBarTextStyle": "white"
+			}
+		},
+		{
+			"path": "pages/blessed/blessed",
+			"style": {
+				"navigationBarTitleText": "编辑祝福",
+				"navigationBarBackgroundColor": "#e93c50",
+				"navigationBarTextStyle": "white"
+			}
+		},
+		{
+			"path": "pages/borred/borred",
+			"style": {
+				"navigationBarTitleText": "祝福卡片",
+				"navigationBarBackgroundColor": "#e93c50",
+				"navigationBarTextStyle": "white"
+			}
+		},
+		{
+			"path": "pages/carde/carde",
+			"style": {
+				"navigationBarTitleText": "收到祝福",
+				"navigationBarBackgroundColor": "#e93c50",
+				"navigationBarTextStyle": "white"
 			}
 		}
 	],
 	"globalStyle": {
-		"navigationBarTextStyle": "black",
-		"navigationBarTitleText": "WX_newyear",
-		"navigationBarBackgroundColor": "#fff",
-		"backgroundColor": "#F8F8F8",
+		"navigationBarTextStyle": "white",
+		"navigationBarTitleText": "祝福",
+		"navigationBarBackgroundColor": "#e93c50",
+		"backgroundColor": "#f6f3ee",
 		"backgroundTextStyle": "light"
 	}
 }
