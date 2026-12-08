@@ -1,19 +1,23 @@
 <script>
 import { restoreSession, isLoggedIn } from '@/api/auth.js'
-import { supabase } from '@/utils/supabase.js'
 
 export default {
 	async onLaunch() {
 		console.log('App Launch')
-		// 尝试恢复登录态
+		// 启动时恢复本地登录态，二次进入免重新授权
 		if (isLoggedIn()) {
-			await restoreSession()
+			try {
+				await restoreSession()
+			} catch (e) {
+				console.warn('[app] 恢复会话失败', e)
+			}
 		}
 	},
 	async onShow() {
-		// 小程序回前台时续签 token
+		// 回前台时：有登录态则尝试续签，失败不踢下线
+		if (!isLoggedIn()) return
 		try {
-			await supabase.auth.tryRefresh()
+			await restoreSession()
 		} catch (e) {}
 	}
 }

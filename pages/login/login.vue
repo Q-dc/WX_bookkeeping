@@ -22,15 +22,19 @@
 </template>
 
 <script>
-import { loginWithPhone, isLoggedIn } from '@/api/auth.js'
+import { loginWithPhone, isLoggedIn, restoreSession } from '@/api/auth.js'
 
 export default {
 	data() {
 		return { loading: false }
 	},
-	onShow() {
+	async onShow() {
+		// 已有本地会话则直接进首页，无需再次授权
 		if (isLoggedIn()) {
-			uni.reLaunch({ url: '/pages/index/index' })
+			await restoreSession()
+			if (isLoggedIn()) {
+				uni.reLaunch({ url: '/pages/index/index' })
+			}
 		}
 	},
 	methods: {

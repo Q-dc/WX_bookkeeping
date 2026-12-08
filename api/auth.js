@@ -1,12 +1,92 @@
 /**
  * 微信手机号登录：getPhoneNumber + uni.login
- * 业务用户 ID = 手机号
+ * 业务用户 ID = 手机号；会话本地持久化，二次进入免登
  */
 import { supabase, FUNCTIONS_URL } from '@/utils/supabase.js'
 
 const SESSION_KEY = 'ledger_session'
 const PROFILE_KEY = 'ledger_profile'
 const PHONE_KEY = 'ledger_phone'
+const LOGGED_IN_KEY = 'ledger_logged_in'
+/** access_token 过期前多久主动刷新（秒） */
+const REFRESH_AHEAD_SEC = 120
+
+/**
+ * 安全读写 storage（兼容字符串/对象）
+ * @param {string} key
+ */
+function readStorage(key) {
+	try {
+		const raw = uni.getStorageSync(key)
+		if (raw == null || raw === '') return null
+		if (typeof raw === 'string') {
+			try {
+				return JSON.parse(raw)
+			} catch (e) {
+				return raw
+			}
+		}
+		return raw
+	} catch (e) {
+		return null
+	}
+}
+
+/**
+ * 写入 storage
+ * @param {string} key
+ * @param {any} value
+ */
+function writeStorage(key, value) {
+	try {
+		uni.setStorageSync(key, value)
+	} catch (e) {
+		console.warn('[auth] setStorage 失败', key, e)
+	}
+}
+
+/**
+ * 删除 storage
+ * @param {string} key
+ */
+function removeStorage(key) {
+	try {
+		uni.removeStorageSync(key)
+	} catch (e) {}
+}
+
+/**
+ * 判断 access_token 是否仍可用
+ * @param {object} session
+ * @param {number} aheadSec
+ */
+function isAccessTokenValid(session, aheadSec = 0) {
+	if (!session?.access_token) return false
+	const exp = Number(session.expires_at || 0)
+	if (!exp) return true
+	return exp > Math.floor(Date.now() / 1000) + aheadSec
+}
+
+/**
+ * 持久化会话到本地
+ * @param {object} session
+ */
+function saveSession(session) {
+	if (!session) return
+	const packed = {
+		access_token: session.access_token || '',
+		refresh_token: session.refresh_token || '',
+		expires_in: session.expires_in || 3600,
+		expires_at:
+			session.expires_at ||
+			Math.floor(Date.now() / 1000) + (session.expires_in || 3600),
+		token_type: session.token_type || 'bearer',
+		user: session.user || null
+	}
+	writeStorage(SESSION_KEY, packed)
+	writeStorage(LOGGED_IN_KEY, 1)
+	forceAuthHeader(packed)
+}
 
 /**
  * 强制把本地 access_token 写进客户端请求头与 auth storage
@@ -20,7 +100,7 @@ function forceAuthHeader(session) {
 			session.expires_at ||
 			Math.floor(Date.now() / 1000) + (session.expires_in || 3600)
 	}
-	uni.setStorageSync('supabase.auth.token', JSON.stringify(packed))
+	writeStorage('supabase.auth.token', JSON.stringify(packed))
 	if (supabase.headers) {
 		supabase.headers.Authorization = `Bearer ${session.access_token}`
 	}
@@ -28,24 +108,52 @@ function forceAuthHeader(session) {
 
 /**
  * 注入 session（uni 适配器无 setSession）
+ * 仅在 token 即将过期时刷新；刷新失败但 access 仍有效则继续用旧会话
  * @param {object} session
+ * @param {{ forceRefresh?: boolean }} opts
  */
-async function applySession(session) {
+async function applySession(session, opts = {}) {
 	if (!session?.access_token && !session?.refresh_token) {
 		throw new Error('会话无效')
 	}
-	// 先强制写入，保证后续 REST 带上用户 JWT
+
 	forceAuthHeader(session)
 
-	if (session.refresh_token) {
+	const needRefresh =
+		opts.forceRefresh ||
+		!isAccessTokenValid(session, REFRESH_AHEAD_SEC)
+
+	if (!needRefresh) {
+		saveSession(session)
+		return session
+	}
+
+	if (!session.refresh_token) {
+		// 无 refresh，只能继续用现有 access
+		if (isAccessTokenValid(session)) {
+			saveSession(session)
+			return session
+		}
+		throw new Error('登录已过期，请重新登录')
+	}
+
+	try {
 		const { data, error } = await supabase.auth.refreshSession(session.refresh_token)
-		if (!error && data?.session) {
-			forceAuthHeader(data.session)
-			uni.setStorageSync(SESSION_KEY, data.session)
+		if (!error && data?.session?.access_token) {
+			saveSession(data.session)
 			return data.session
 		}
+		console.warn('[auth] refreshSession 失败', error)
+	} catch (e) {
+		console.warn('[auth] refreshSession 异常', e)
 	}
-	return session
+
+	// 刷新失败：旧 access 仍有效则继续用，避免误清登录态
+	if (isAccessTokenValid(session)) {
+		saveSession(session)
+		return session
+	}
+	throw new Error('登录已过期，请重新登录')
 }
 
 /** 读取当前可用 access_token */
@@ -93,7 +201,7 @@ function fetchWxCode() {
 }
 
 /**
- * 手机号一键登录
+ * 手机号一键登录并持久化会话
  * @param {string} phoneCode - getPhoneNumber 返回的 code
  */
 export async function loginWithPhone(phoneCode) {
@@ -129,7 +237,7 @@ export async function loginWithPhone(phoneCode) {
 	}
 
 	const { session, profile, wechat_user: wxUser } = body
-	if (!session) throw new Error('未返回会话')
+	if (!session?.access_token) throw new Error('未返回会话')
 
 	const phone = wxUser?.phone || profile?.phone || ''
 	if (!phone) throw new Error('未返回手机号')
@@ -144,11 +252,11 @@ export async function loginWithPhone(phoneCode) {
 		avatar_url: wxUser?.avatar_url || profile?.avatar_url || ''
 	}
 
-	uni.setStorageSync(SESSION_KEY, session)
-	uni.setStorageSync(PROFILE_KEY, localProfile)
-	uni.setStorageSync(PHONE_KEY, phone)
+	saveSession(session)
+	setLocalProfile(localProfile)
+	writeStorage(PHONE_KEY, phone)
 
-	await applySession(session)
+	await applySession(session, { forceRefresh: false })
 	return { session, profile: localProfile, phone }
 }
 
@@ -240,7 +348,6 @@ async function uploadAvatar(localPath, userId) {
 	const session = getLocalSession() || {}
 	const token = session.access_token || anonKey
 	const objectPath = `${userId}/avatar_${Date.now()}.jpg`
-	// 上传接口：/object/{bucket}/{path}
 	const uploadUrl = `${supabaseUrl}/storage/v1/object/avatars/${objectPath}`
 
 	await new Promise((resolve, reject) => {
@@ -262,26 +369,27 @@ async function uploadAvatar(localPath, userId) {
 		})
 	})
 
-	// 公开访问：/object/public/{bucket}/{path}（不要写成 /object/{bucket}/public/）
 	return `${supabaseUrl}/storage/v1/object/public/avatars/${objectPath}`
 }
 
 export function getLocalSession() {
-	return uni.getStorageSync(SESSION_KEY) || null
+	return readStorage(SESSION_KEY)
 }
 
 export function getLocalProfile() {
-	return uni.getStorageSync(PROFILE_KEY) || null
+	return readStorage(PROFILE_KEY)
 }
 
 /** 业务用户 ID（手机号） */
 export function getPhone() {
-	return uni.getStorageSync(PHONE_KEY) || getLocalProfile()?.phone || null
+	const phone = uni.getStorageSync(PHONE_KEY)
+	if (phone) return phone
+	return getLocalProfile()?.phone || null
 }
 
 export function setLocalProfile(profile) {
-	uni.setStorageSync(PROFILE_KEY, profile || null)
-	if (profile?.phone) uni.setStorageSync(PHONE_KEY, profile.phone)
+	writeStorage(PROFILE_KEY, profile || null)
+	if (profile?.phone) writeStorage(PHONE_KEY, profile.phone)
 }
 
 /**
@@ -308,7 +416,7 @@ export async function refreshLocalProfile() {
 			current_ledger_id: data.current_ledger_id || prev.current_ledger_id,
 			openid: data.wechat_openid || prev.openid || '',
 			phone,
-			id: phone // 业务唯一 ID = 手机号
+			id: phone
 		}
 		setLocalProfile(next)
 		return next
@@ -317,14 +425,23 @@ export async function refreshLocalProfile() {
 	}
 }
 
+/**
+ * 恢复本地登录态（二次进入小程序调用）
+ * 仅在会话彻底失效时清登录；网络抖动不踢用户
+ */
 export async function restoreSession() {
 	const session = getLocalSession()
 	if (!session?.refresh_token && !session?.access_token) return null
 	try {
 		return await applySession(session)
 	} catch (e) {
-		clearAuth()
-		return null
+		console.warn('[auth] restoreSession 失败', e)
+		// access 已失效且无法刷新 → 清登录，下次需重新授权
+		if (!isAccessTokenValid(session)) {
+			clearAuth()
+			return null
+		}
+		return session
 	}
 }
 
@@ -336,13 +453,24 @@ export async function logout() {
 }
 
 function clearAuth() {
-	uni.removeStorageSync(SESSION_KEY)
-	uni.removeStorageSync(PROFILE_KEY)
-	uni.removeStorageSync(PHONE_KEY)
-	uni.removeStorageSync('supabase.auth.token')
+	removeStorage(SESSION_KEY)
+	removeStorage(PROFILE_KEY)
+	removeStorage(PHONE_KEY)
+	removeStorage(LOGGED_IN_KEY)
+	removeStorage('supabase.auth.token')
+	if (supabase.headers) {
+		delete supabase.headers.Authorization
+	}
 }
 
+/**
+ * 是否已登录（读本地持久化，不请求网络）
+ */
 export function isLoggedIn() {
+	if (uni.getStorageSync(LOGGED_IN_KEY)) {
+		const s = getLocalSession()
+		if (s && (s.access_token || s.refresh_token)) return true
+	}
 	const s = getLocalSession()
 	return !!(s && (s.access_token || s.refresh_token))
 }
