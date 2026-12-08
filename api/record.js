@@ -127,6 +127,16 @@ export async function createRecord(payload) {
 	return { data, error }
 }
 
+/**
+ * 删除单条账单（无确认，调用方自行处理 UI）
+ * @param {string} recordId
+ */
+export async function deleteRecord(recordId) {
+	if (!recordId) return { error: { message: '缺少账单 ID' } }
+	const { error } = await supabase.from('records').delete().eq('id', recordId)
+	return { error }
+}
+
 /** 清空当前用户全部账单 */
 export async function clearAllRecords() {
 	const { data: userData } = await supabase.auth.getUser()

@@ -75,6 +75,34 @@ export async function setCurrentLedger(ledgerId) {
 	return { error }
 }
 
+/**
+ * 删除账本（账单随 cascade 一并删除）
+ * 至少保留一个账本；若删的是当前账本，自动切到剩余第一个
+ * @param {string} ledgerId
+ * @param {Array} allLedgers 当前列表，用于校验数量与切换
+ */
+export async function deleteLedger(ledgerId, allLedgers = []) {
+	if (!ledgerId) return { error: { message: '缺少账本 ID' } }
+	const list = allLedgers && allLedgers.length
+		? allLedgers
+		: (await fetchLedgers()).data || []
+
+	if (list.length <= 1) {
+		return { error: { message: '至少保留一个账本' } }
+	}
+
+	const currentId = getCurrentLedgerId()
+	const { error } = await supabase.from('ledgers').delete().eq('id', ledgerId)
+	if (error) return { error }
+
+	// 删的是当前账本则切换到剩余第一个
+	if (currentId === ledgerId) {
+		const next = list.find((l) => l.id !== ledgerId)
+		if (next) await setCurrentLedger(next.id)
+	}
+	return { error: null }
+}
+
 /** 当前账本 id */
 export function getCurrentLedgerId() {
 	const profile = getLocalProfile()

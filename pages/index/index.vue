@@ -53,25 +53,37 @@
 					</view>
 				</view>
 				<view class="card">
+					<!-- 左滑删除：内容层左移露出删除按钮 -->
 					<view
-						class="tx"
+						class="swipe"
 						v-for="(tx, idx) in day.transactions"
 						:key="tx.id"
 						:class="{ border: idx < day.transactions.length - 1 }"
 					>
+						<view class="swipe-del" @tap.stop="onDelete(tx)">删除</view>
 						<view
-							class="tx-icon"
-							:style="{ background: (tx.categories && tx.categories.bg) || '#f5f5f4', color: (tx.categories && tx.categories.color) || '#78716c' }"
+							class="tx"
+							:class="{ moving: touchingId === tx.id && swiping }"
+							:style="{ transform: 'translateX(' + swipeX(tx.id) + 'px)' }"
+							@touchstart="onTouchStart($event, tx.id)"
+							@touchmove="onTouchMove($event, tx.id)"
+							@touchend="onTouchEnd($event, tx.id)"
+							@touchcancel="onTouchEnd($event, tx.id)"
 						>
-							{{ iconEmoji(tx.categories && tx.categories.icon) }}
+							<view
+								class="tx-icon"
+								:style="{ background: (tx.categories && tx.categories.bg) || '#f5f5f4', color: (tx.categories && tx.categories.color) || '#78716c' }"
+							>
+								{{ iconEmoji(tx.categories && tx.categories.icon) }}
+							</view>
+							<view class="tx-main">
+								<text class="tx-cat">{{ (tx.categories && tx.categories.name) || '其他' }}</text>
+								<text class="tx-sub">{{ timeLabel(tx.recorded_at) }}<text v-if="tx.note"> · {{ tx.note }}</text></text>
+							</view>
+							<text class="tx-amt" :class="{ income: tx.type === 'income' }">
+								{{ tx.type === 'income' ? '+' : '-' }}{{ money(tx.amount) }}
+							</text>
 						</view>
-						<view class="tx-main">
-							<text class="tx-cat">{{ (tx.categories && tx.categories.name) || '其他' }}</text>
-							<text class="tx-sub">{{ timeLabel(tx.recorded_at) }}<text v-if="tx.note"> · {{ tx.note }}</text></text>
-						</view>
-						<text class="tx-amt" :class="{ income: tx.type === 'income' }">
-							{{ tx.type === 'income' ? '+' : '-' }}{{ money(tx.amount) }}
-						</text>
 					</view>
 				</view>
 			</view>
@@ -95,9 +107,12 @@
 import TabBar from '@/components/tab-bar.vue'
 import { restoreSession, isLoggedIn, getLocalProfile } from '@/api/auth.js'
 import { fetchLedgers, getCurrentLedgerId } from '@/api/ledger.js'
-import { fetchRecords, fetchMonthSummary } from '@/api/record.js'
+import { fetchRecords, fetchMonthSummary, deleteRecord } from '@/api/record.js'
 import { money, timeLabel, groupByDay, iconEmoji } from '@/utils/format.js'
 import { getCapsuleSafeArea } from '@/utils/safe-area.js'
+
+/** 左滑露出删除按钮的宽度 */
+const DEL_WIDTH = 76
 
 export default {
 	components: { TabBar },
@@ -110,7 +125,18 @@ export default {
 			ledgerName: '默认账本',
 			summary: { income: 0, expense: 0, balance: 0 },
 			days: [],
-			timer: null
+			timer: null,
+			/** 当前展开删除的账单 id */
+			openId: '',
+			/** 各行偏移量 */
+			offsets: {},
+			/** 触摸起点 */
+			touchStartX: 0,
+			touchStartY: 0,
+			touchingId: '',
+			/** 是否判定为横向滑动 */
+			swiping: false,
+			deleting: false
 		}
 	},
 	async onShow() {
@@ -123,12 +149,94 @@ export default {
 		this.headerPaddingTop = safe.headerPaddingTop
 		this.headerPaddingRight = safe.headerPaddingRight
 		this.navBarHeight = safe.navBarHeight
+		this.closeSwipe()
 		this.loadAll()
 	},
 	methods: {
 		money,
 		timeLabel,
 		iconEmoji,
+		/** 读取某行左滑偏移 */
+		swipeX(id) {
+			const v = this.offsets[id]
+			return typeof v === 'number' ? v : 0
+		},
+		/** 收起所有左滑 */
+		closeSwipe() {
+			this.openId = ''
+			this.offsets = {}
+		},
+		onTouchStart(e, id) {
+			const t = e.touches && e.touches[0]
+			if (!t) return
+			// 点开另一行时先收起
+			if (this.openId && this.openId !== id) {
+				this.$set(this.offsets, this.openId, 0)
+				this.openId = ''
+			}
+			this.touchStartX = t.clientX
+			this.touchStartY = t.clientY
+			this.touchingId = id
+			this.swiping = false
+		},
+		onTouchMove(e, id) {
+			if (this.touchingId !== id) return
+			const t = e.touches && e.touches[0]
+			if (!t) return
+			const dx = t.clientX - this.touchStartX
+			const dy = t.clientY - this.touchStartY
+			// 纵向滚动优先
+			if (!this.swiping) {
+				if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 6) {
+					this.touchingId = ''
+					return
+				}
+				if (Math.abs(dx) < 8) return
+				this.swiping = true
+			}
+			// 左滑为负；已展开时从 -DEL_WIDTH 起算
+			const base = this.openId === id ? -DEL_WIDTH : 0
+			let x = base + dx
+			if (x > 0) x = 0
+			if (x < -DEL_WIDTH) x = -DEL_WIDTH
+			this.$set(this.offsets, id, x)
+		},
+		onTouchEnd(e, id) {
+			if (this.touchingId !== id) return
+			this.touchingId = ''
+			const x = this.swipeX(id)
+			if (this.swiping) {
+				// 超过一半则展开，否则回弹
+				if (x <= -DEL_WIDTH / 2) {
+					this.openId = id
+					this.$set(this.offsets, id, -DEL_WIDTH)
+				} else {
+					this.openId = ''
+					this.$set(this.offsets, id, 0)
+				}
+			}
+			this.swiping = false
+		},
+		/**
+		 * 删除账单：无二次确认
+		 * @param {object} tx
+		 */
+		async onDelete(tx) {
+			if (!tx?.id || this.deleting) return
+			this.deleting = true
+			try {
+				const { error } = await deleteRecord(tx.id)
+				if (error) {
+					uni.showToast({ title: error.message || '删除失败', icon: 'none' })
+					return
+				}
+				this.closeSwipe()
+				uni.showToast({ title: '已删除', icon: 'success' })
+				await this.loadAll()
+			} finally {
+				this.deleting = false
+			}
+		},
 		async loadAll() {
 			uni.showLoading({ title: '加载中' })
 			try {
@@ -285,14 +393,42 @@ export default {
 	overflow: hidden;
 	border: 1px solid #f5f5f4;
 }
+.swipe {
+	position: relative;
+	overflow: hidden;
+	background: #fff;
+}
+.swipe.border {
+	border-bottom: 1px solid #fafaf9;
+}
+.swipe-del {
+	position: absolute;
+	right: 0;
+	top: 0;
+	bottom: 0;
+	width: 76px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: #ef4444;
+	color: #fff;
+	font-size: 15px;
+	font-weight: 600;
+	z-index: 1;
+}
 .tx {
+	position: relative;
+	z-index: 2;
 	display: flex;
 	align-items: center;
 	gap: 14px;
 	padding: 14px;
+	background: #fff;
+	transition: transform 0.18s ease;
+	box-sizing: border-box;
 }
-.tx.border {
-	border-bottom: 1px solid #fafaf9;
+.tx.moving {
+	transition: none;
 }
 .tx-icon {
 	width: 48px;

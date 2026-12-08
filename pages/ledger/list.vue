@@ -1,5 +1,5 @@
 <template>
-	<!-- 账本列表 -->
+	<!-- 账本列表：左滑删除需确认，至少保留一个 -->
 	<view class="page">
 		<view class="header" :style="{ paddingTop: headerPaddingTop + 'px' }">
 			<view class="nav" :style="{ height: navBarHeight + 'px' }">
@@ -10,33 +10,44 @@
 
 		<view class="list">
 			<view
-				class="card"
+				class="swipe"
 				v-for="item in ledgers"
 				:key="item.id"
-				@tap="selectLedger(item)"
 			>
-				<view class="card-top">
-					<view class="icon-wrap" :style="{ background: colorBg(item.color) }">
-						<text>{{ iconEmoji(item.icon) }}</text>
+				<view class="swipe-del" @tap.stop="onAskDelete(item)">删除</view>
+				<view
+					class="card"
+					:class="{ moving: touchingId === item.id && swiping }"
+					:style="{ transform: 'translateX(' + swipeX(item.id) + 'px)' }"
+					@touchstart="onTouchStart($event, item.id)"
+					@touchmove="onTouchMove($event, item.id)"
+					@touchend="onTouchEnd($event, item.id)"
+					@touchcancel="onTouchEnd($event, item.id)"
+					@tap="onCardTap(item)"
+				>
+					<view class="card-top">
+						<view class="icon-wrap" :style="{ background: colorBg(item.color) }">
+							<text>{{ iconEmoji(item.icon) }}</text>
+						</view>
+						<view class="meta">
+							<text class="name">{{ item.name }}</text>
+							<text class="count">{{ item.count }} 笔账单</text>
+						</view>
+						<text v-if="item.id === currentId" class="badge">当前</text>
 					</view>
-					<view class="meta">
-						<text class="name">{{ item.name }}</text>
-						<text class="count">{{ item.count }} 笔账单</text>
-					</view>
-					<text v-if="item.id === currentId" class="badge">当前</text>
-				</view>
-				<view class="card-bottom">
-					<view class="col">
-						<text class="k">收入</text>
-						<text class="v green">¥{{ money(item.income) }}</text>
-					</view>
-					<view class="col">
-						<text class="k">支出</text>
-						<text class="v rose">¥{{ money(item.expense) }}</text>
-					</view>
-					<view class="col">
-						<text class="k">结余</text>
-						<text class="v">¥{{ money(item.balance) }}</text>
+					<view class="card-bottom">
+						<view class="col">
+							<text class="k">收入</text>
+							<text class="v green">¥{{ money(item.income) }}</text>
+						</view>
+						<view class="col">
+							<text class="k">支出</text>
+							<text class="v rose">¥{{ money(item.expense) }}</text>
+						</view>
+						<view class="col">
+							<text class="k">结余</text>
+							<text class="v">¥{{ money(item.balance) }}</text>
+						</view>
 					</view>
 				</view>
 			</view>
@@ -50,7 +61,12 @@
 
 <script>
 import { isLoggedIn, restoreSession } from '@/api/auth.js'
-import { fetchLedgers, setCurrentLedger, getCurrentLedgerId } from '@/api/ledger.js'
+import {
+	fetchLedgers,
+	setCurrentLedger,
+	getCurrentLedgerId,
+	deleteLedger
+} from '@/api/ledger.js'
 import { money, iconEmoji } from '@/utils/format.js'
 import { getCapsuleSafeArea } from '@/utils/safe-area.js'
 
@@ -65,13 +81,23 @@ const COLOR_BG = {
 	green: '#dcfce7'
 }
 
+/** 左滑删除按钮宽度 */
+const DEL_WIDTH = 76
+
 export default {
 	data() {
 		return {
 			headerPaddingTop: 20,
 			navBarHeight: 44,
 			ledgers: [],
-			currentId: ''
+			currentId: '',
+			openId: '',
+			offsets: {},
+			touchStartX: 0,
+			touchStartY: 0,
+			touchingId: '',
+			swiping: false,
+			deleting: false
 		}
 	},
 	async onShow() {
@@ -83,15 +109,144 @@ export default {
 		const safe = getCapsuleSafeArea()
 		this.headerPaddingTop = safe.headerPaddingTop
 		this.navBarHeight = safe.navBarHeight
-		this.currentId = getCurrentLedgerId()
-		const { data } = await fetchLedgers()
-		this.ledgers = data
+		this.closeSwipe()
+		await this.reload()
 	},
 	methods: {
 		money,
 		iconEmoji,
 		colorBg(c) {
 			return COLOR_BG[c] || '#e0e7ff'
+		},
+		/** 读取左滑偏移 */
+		swipeX(id) {
+			const v = this.offsets[id]
+			return typeof v === 'number' ? v : 0
+		},
+		/** 收起左滑 */
+		closeSwipe() {
+			this.openId = ''
+			this.offsets = {}
+		},
+		/** 刷新列表 */
+		async reload() {
+			this.currentId = getCurrentLedgerId()
+			const { data } = await fetchLedgers()
+			this.ledgers = data
+		},
+		onTouchStart(e, id) {
+			const t = e.touches && e.touches[0]
+			if (!t) return
+			if (this.openId && this.openId !== id) {
+				this.$set(this.offsets, this.openId, 0)
+				this.openId = ''
+			}
+			this.touchStartX = t.clientX
+			this.touchStartY = t.clientY
+			this.touchingId = id
+			this.swiping = false
+		},
+		onTouchMove(e, id) {
+			if (this.touchingId !== id) return
+			const t = e.touches && e.touches[0]
+			if (!t) return
+			const dx = t.clientX - this.touchStartX
+			const dy = t.clientY - this.touchStartY
+			if (!this.swiping) {
+				if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 6) {
+					this.touchingId = ''
+					return
+				}
+				if (Math.abs(dx) < 8) return
+				this.swiping = true
+			}
+			const base = this.openId === id ? -DEL_WIDTH : 0
+			let x = base + dx
+			if (x > 0) x = 0
+			if (x < -DEL_WIDTH) x = -DEL_WIDTH
+			this.$set(this.offsets, id, x)
+		},
+		onTouchEnd(e, id) {
+			if (this.touchingId !== id) return
+			this.touchingId = ''
+			const x = this.swipeX(id)
+			if (this.swiping) {
+				if (x <= -DEL_WIDTH / 2) {
+					this.openId = id
+					this.$set(this.offsets, id, -DEL_WIDTH)
+				} else {
+					this.openId = ''
+					this.$set(this.offsets, id, 0)
+				}
+			}
+			this.swiping = false
+		},
+		/**
+		 * 点击卡片：正在左滑时不切换；已展开则先收起
+		 * @param {object} item
+		 */
+		onCardTap(item) {
+			if (this.swiping) return
+			if (this.openId === item.id) {
+				this.closeSwipe()
+				return
+			}
+			if (this.openId) {
+				this.closeSwipe()
+				return
+			}
+			this.selectLedger(item)
+		},
+		/**
+		 * 弹出删除确认（至少保留一个账本）
+		 * @param {object} item
+		 */
+		onAskDelete(item) {
+			if (!item?.id || this.deleting) return
+			if (this.ledgers.length <= 1) {
+				this.closeSwipe()
+				uni.showToast({ title: '至少保留一个账本', icon: 'none' })
+				return
+			}
+			const tip =
+				item.count > 0
+					? `确定删除「${item.name}」吗？其下 ${item.count} 笔账单也会一并删除`
+					: `确定删除「${item.name}」吗？`
+			uni.showModal({
+				title: '删除账本',
+				content: tip,
+				confirmText: '删除',
+				confirmColor: '#ef4444',
+				success: async (res) => {
+					if (!res.confirm) {
+						this.closeSwipe()
+						return
+					}
+					await this.doDelete(item)
+				}
+			})
+		},
+		/**
+		 * 执行删除
+		 * @param {object} item
+		 */
+		async doDelete(item) {
+			if (this.deleting) return
+			this.deleting = true
+			uni.showLoading({ title: '删除中' })
+			try {
+				const { error } = await deleteLedger(item.id, this.ledgers)
+				if (error) {
+					uni.showToast({ title: error.message || '删除失败', icon: 'none' })
+					return
+				}
+				this.closeSwipe()
+				uni.showToast({ title: '已删除', icon: 'success' })
+				await this.reload()
+			} finally {
+				uni.hideLoading()
+				this.deleting = false
+			}
 		},
 		back() {
 			uni.navigateBack({ fail: () => uni.reLaunch({ url: '/pages/index/index' }) })
@@ -146,12 +301,40 @@ export default {
 .list {
 	padding: 8px 20px;
 }
+.swipe {
+	position: relative;
+	overflow: hidden;
+	border-radius: 24px;
+	margin-bottom: 12px;
+	background: #fff;
+}
+.swipe-del {
+	position: absolute;
+	right: 0;
+	top: 0;
+	bottom: 0;
+	width: 76px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: #ef4444;
+	color: #fff;
+	font-size: 15px;
+	font-weight: 600;
+	z-index: 1;
+}
 .card {
+	position: relative;
+	z-index: 2;
 	background: #fff;
 	border-radius: 24px;
 	padding: 18px;
-	margin-bottom: 12px;
 	border: 1px solid #f5f5f4;
+	transition: transform 0.18s ease;
+	box-sizing: border-box;
+}
+.card.moving {
+	transition: none;
 }
 .card-top {
 	display: flex;
