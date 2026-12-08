@@ -4,7 +4,8 @@
 			"path": "pages/index/index",
 			"style": {
 				"navigationStyle": "custom",
-				"navigationBarTitleText": "账单"
+				"navigationBarTitleText": "账单",
+				"onReachBottomDistance": 80
 			}
 		},
 		{
@@ -19,6 +20,14 @@
 			"style": {
 				"navigationStyle": "custom",
 				"navigationBarTitleText": "统计"
+			}
+		},
+		{
+			"path": "pages/stats/detail",
+			"style": {
+				"navigationStyle": "custom",
+				"navigationBarTitleText": "明细",
+				"onReachBottomDistance": 80
 			}
 		},
 		{

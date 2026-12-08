@@ -42,7 +42,7 @@
 			</view>
 		</view>
 
-		<!-- 按日列表 -->
+		<!-- 按日列表（无限滚动） -->
 		<view class="list" v-if="days.length">
 			<view class="day-block" v-for="day in days" :key="day.key">
 				<view class="day-head">
@@ -87,6 +87,10 @@
 					</view>
 				</view>
 			</view>
+			<view class="footer-tip">
+				<text v-if="loadingMore">加载中...</text>
+				<text v-else-if="!hasMore">没有更多了</text>
+			</view>
 		</view>
 		<view v-else class="empty">
 			<text class="empty-text">暂无账单</text>
@@ -105,9 +109,8 @@
 
 <script>
 import TabBar from '@/components/tab-bar.vue'
-import { restoreSession, isLoggedIn, getLocalProfile } from '@/api/auth.js'
-import { fetchLedgers, getCurrentLedgerId } from '@/api/ledger.js'
-import { fetchRecords, fetchMonthSummary, deleteRecord } from '@/api/record.js'
+import { restoreSession, isLoggedIn } from '@/api/auth.js'
+import { fetchHomeData, fetchRecordsPage, deleteRecord } from '@/api/record.js'
 import { money, timeLabel, groupByDay, iconEmoji } from '@/utils/format.js'
 import { getCapsuleSafeArea } from '@/utils/safe-area.js'
 import { withLoading } from '@/utils/loading.js'
@@ -124,8 +127,13 @@ export default {
 			navBarHeight: 44,
 			keyword: '',
 			ledgerName: '默认账本',
+			ledgerId: null,
 			summary: { income: 0, expense: 0, balance: 0 },
-			days: [],
+			/** 已加载的扁平账单 */
+			records: [],
+			page: 0,
+			hasMore: true,
+			loadingMore: false,
 			timer: null,
 			/** 当前展开删除的账单 id */
 			openId: '',
@@ -140,6 +148,12 @@ export default {
 			deleting: false
 		}
 	},
+	computed: {
+		/** 按天分组展示 */
+		days() {
+			return groupByDay(this.records)
+		}
+	},
 	async onShow() {
 		if (!isLoggedIn()) {
 			uni.reLaunch({ url: '/pages/login/login' })
@@ -152,6 +166,10 @@ export default {
 		this.navBarHeight = safe.navBarHeight
 		this.closeSwipe()
 		this.loadAll()
+	},
+	/** 触底加载更多 */
+	onReachBottom() {
+		this.loadMore()
 	},
 	methods: {
 		money,
@@ -240,19 +258,32 @@ export default {
 		},
 		async loadAll() {
 			await withLoading(async () => {
-				getLocalProfile()
-				const { data: ledgers } = await fetchLedgers()
-				const lid = getCurrentLedgerId()
-				const cur = (ledgers || []).find((l) => l.id === lid) || (ledgers || [])[0]
-				if (cur) this.ledgerName = cur.name
-
-				const [sum, rec] = await Promise.all([
-					fetchMonthSummary(lid || cur?.id),
-					fetchRecords(lid || cur?.id, this.keyword)
-				])
-				this.summary = sum
-				this.days = groupByDay(rec.data)
+				const home = await fetchHomeData(this.keyword, 0)
+				this.ledgerName = home.ledgerName
+				this.ledgerId = home.ledgerId
+				this.summary = home.summary
+				this.records = home.records || []
+				this.hasMore = !!home.hasMore
+				this.page = 0
 			})
+		},
+		/** 无限滚动下一页 */
+		async loadMore() {
+			if (!this.hasMore || this.loadingMore || !this.ledgerId) return
+			this.loadingMore = true
+			try {
+				const next = this.page + 1
+				const res = await fetchRecordsPage({
+					ledgerId: this.ledgerId,
+					keyword: this.keyword,
+					page: next
+				})
+				this.records = this.records.concat(res.data || [])
+				this.hasMore = !!res.hasMore
+				this.page = next
+			} finally {
+				this.loadingMore = false
+			}
 		},
 		onSearch(e) {
 			this.keyword = e.detail.value
@@ -494,6 +525,12 @@ export default {
 	border-radius: 999px;
 	font-size: 15px;
 	font-weight: 600;
+}
+.footer-tip {
+	text-align: center;
+	color: #a8a29e;
+	font-size: 12px;
+	padding: 8px 0 24px;
 }
 .fab {
 	position: fixed;

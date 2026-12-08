@@ -102,7 +102,7 @@
 <script>
 import TabBar from '@/components/tab-bar.vue'
 import { isLoggedIn, restoreSession, getLocalProfile, refreshLocalProfile, logout } from '@/api/auth.js'
-import { fetchLedgers, getCurrentLedgerId } from '@/api/ledger.js'
+import { fetchLedgersLite, getCurrentLedgerId } from '@/api/ledger.js'
 import { clearAllRecords } from '@/api/record.js'
 import { getCapsuleSafeArea } from '@/utils/safe-area.js'
 import { withLoading } from '@/utils/loading.js'
@@ -152,7 +152,7 @@ export default {
 			await withLoading(async () => {
 				this.avatarBroken = false
 				this.profile = (await refreshLocalProfile()) || getLocalProfile() || {}
-				const { data: ledgers } = await fetchLedgers()
+				const { data: ledgers } = await fetchLedgersLite()
 				const lid = getCurrentLedgerId()
 				const cur = (ledgers || []).find((l) => l.id === lid) || (ledgers || [])[0]
 				if (cur) this.ledgerName = cur.name

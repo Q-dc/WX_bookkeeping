@@ -26,6 +26,12 @@
 				:class="{ on: period === p.id }"
 				@tap="switchPeriod(p.id)"
 			>{{ p.label }}</view>
+			<!-- 往年：点击选年 -->
+			<picker mode="selector" :range="yearLabels" :value="yearPickerIndex" @change="onYearPick">
+				<view class="period-item" :class="{ on: period === 'pastYear' }">
+					{{ period === 'pastYear' && selectedYear ? selectedYear + '年' : '往年' }}
+				</view>
+			</picker>
 		</view>
 
 		<view class="type-toggle">
@@ -33,15 +39,15 @@
 			<view class="type-item" :class="{ on: type === 'expense' }" @tap="switchType('expense')">支出</view>
 		</view>
 
-		<view class="total-card">
+		<!-- 点击进入明细 -->
+		<view class="total-card" @tap="goDetail">
 			<text class="total-label">总{{ type === 'income' ? '收入' : '支出' }}</text>
 			<text class="total-val">¥{{ money(stats.total) }}</text>
-			<text class="total-count">共 {{ stats.count }} 笔</text>
+			<text class="total-count">共 {{ stats.count }} 笔 · 查看明细 ›</text>
 		</view>
 
 		<view class="chart-card">
 			<text class="sec-title">分类占比</text>
-			<!-- 简易环形：用进度条列表表达占比 -->
 			<view v-if="stats.items.length" class="bars">
 				<view class="bar-row" v-for="(item, idx) in stats.items" :key="idx">
 					<view class="bar-left">
@@ -67,9 +73,8 @@
 
 <script>
 import TabBar from '@/components/tab-bar.vue'
-import { isLoggedIn, restoreSession, getLocalProfile } from '@/api/auth.js'
-import { fetchLedgers, getCurrentLedgerId } from '@/api/ledger.js'
-import { fetchStats } from '@/api/record.js'
+import { isLoggedIn, restoreSession } from '@/api/auth.js'
+import { fetchStatsPage, listPastYears } from '@/api/record.js'
 import { money } from '@/utils/format.js'
 import { getCapsuleSafeArea } from '@/utils/safe-area.js'
 import { withLoading } from '@/utils/loading.js'
@@ -77,19 +82,35 @@ import { withLoading } from '@/utils/loading.js'
 export default {
 	components: { TabBar },
 	data() {
+		const years = listPastYears(8)
 		return {
 			headerPaddingTop: 20,
 			headerPaddingRight: 87,
 			navBarHeight: 44,
 			ledgerName: '默认账本',
+			ledgerId: null,
+			/** week|month|year|pastYear */
 			period: 'month',
 			type: 'expense',
+			/** 往年选中的年份 */
+			selectedYear: null,
+			/** 可选往年列表 */
+			pastYears: years,
+			yearLabels: years.map((y) => `${y}年`),
 			periods: [
 				{ id: 'week', label: '本周' },
 				{ id: 'month', label: '本月' },
 				{ id: 'year', label: '本年' }
 			],
 			stats: { total: 0, count: 0, items: [] }
+		}
+	},
+	computed: {
+		/** picker 当前下标 */
+		yearPickerIndex() {
+			if (!this.selectedYear) return 0
+			const i = this.pastYears.indexOf(this.selectedYear)
+			return i >= 0 ? i : 0
 		}
 	},
 	async onShow() {
@@ -112,20 +133,40 @@ export default {
 		},
 		async reload() {
 			await withLoading(async () => {
-				const { data: ledgers } = await fetchLedgers()
-				const lid = getCurrentLedgerId()
-				const cur = (ledgers || []).find((l) => l.id === lid) || (ledgers || [])[0]
-				if (cur) this.ledgerName = cur.name
-				this.stats = await fetchStats(this.period, this.type, lid || cur?.id)
+				const year = this.period === 'pastYear' ? this.selectedYear : null
+				const page = await fetchStatsPage(this.period, this.type, null, year)
+				this.ledgerName = page.ledgerName
+				this.ledgerId = page.ledgerId
+				this.stats = page.stats
 			})
 		},
 		switchPeriod(id) {
 			this.period = id
 			this.reload()
 		},
+		/**
+		 * 选择往年
+		 * @param {object} e
+		 */
+		onYearPick(e) {
+			const idx = Number(e.detail.value)
+			const y = this.pastYears[idx]
+			if (!y) return
+			this.selectedYear = y
+			this.period = 'pastYear'
+			this.reload()
+		},
 		switchType(t) {
 			this.type = t
 			this.reload()
+		},
+		/** 进入周期明细（无限滚动） */
+		goDetail() {
+			const year =
+				this.period === 'pastYear' && this.selectedYear ? `&year=${this.selectedYear}` : ''
+			uni.navigateTo({
+				url: `/pages/stats/detail?period=${this.period}&type=${this.type}${year}`
+			})
 		},
 		goLedgers() {
 			uni.navigateTo({ url: '/pages/ledger/list' })
@@ -189,15 +230,18 @@ export default {
 .period {
 	display: flex;
 	justify-content: center;
+	align-items: center;
+	flex-wrap: wrap;
 	gap: 4px;
 	background: #f5f5f4;
 	margin: 8px auto 16px;
 	padding: 4px;
 	border-radius: 999px;
 	width: fit-content;
+	max-width: calc(100% - 32px);
 }
 .period-item {
-	padding: 6px 16px;
+	padding: 6px 14px;
 	font-size: 13px;
 	color: #78716c;
 	border-radius: 999px;

@@ -2,47 +2,84 @@
  * 账本相关接口
  */
 import { supabase } from '@/utils/supabase.js'
-import { getLocalProfile } from '@/api/auth.js'
+import { getLocalProfile, getLocalSession } from '@/api/auth.js'
 
-/** 当前用户账本列表（含汇总） */
+/**
+ * 解析当前登录用户 auth uuid（优先本地会话，少一次网络）
+ * @returns {string}
+ */
+function getAuthUserId() {
+	const session = getLocalSession() || {}
+	return session.user?.id || getLocalProfile()?.auth_id || ''
+}
+
+/**
+ * 轻量账本列表：仅 id/name 等基础字段（首页/统计用，快）
+ */
+export async function fetchLedgersLite() {
+	const { data, error } = await supabase
+		.from('ledgers')
+		.select('id, name, icon, color, is_default, created_at')
+		.order('created_at', { ascending: true })
+	return { data: data || [], error }
+}
+
+/**
+ * 账本列表（含汇总）：2 次请求，不再按账本 N+1
+ */
 export async function fetchLedgers() {
 	const { data: ledgers, error } = await supabase
 		.from('ledgers')
 		.select('*')
 		.order('created_at', { ascending: true })
 	if (error) return { data: [], error }
+	if (!ledgers || !ledgers.length) return { data: [], error: null }
 
-	const enriched = []
-	for (const ledger of ledgers || []) {
-		const { data: records } = await supabase
-			.from('records')
-			.select('type, amount')
-			.eq('ledger_id', ledger.id)
+	const ids = ledgers.map((l) => l.id)
+	const { data: records } = await supabase
+		.from('records')
+		.select('ledger_id, type, amount')
+		.in('ledger_id', ids)
 
-		let income = 0
-		let expense = 0
-		;(records || []).forEach((r) => {
-			const n = Number(r.amount) || 0
-			if (r.type === 'income') income += n
-			else expense += n
-		})
-		enriched.push({
+	const map = {}
+	ids.forEach((id) => {
+		map[id] = { count: 0, income: 0, expense: 0 }
+	})
+	;(records || []).forEach((r) => {
+		const row = map[r.ledger_id]
+		if (!row) return
+		const n = Number(r.amount) || 0
+		row.count += 1
+		if (r.type === 'income') row.income += n
+		else row.expense += n
+	})
+
+	const enriched = ledgers.map((ledger) => {
+		const s = map[ledger.id] || { count: 0, income: 0, expense: 0 }
+		return {
 			...ledger,
-			count: (records || []).length,
-			income,
-			expense,
-			balance: income - expense
-		})
-	}
+			count: s.count,
+			income: s.income,
+			expense: s.expense,
+			balance: s.income - s.expense
+		}
+	})
 	return { data: enriched, error: null }
 }
 
 /** 新建账本 */
 export async function createLedger({ name, icon, color }) {
-	const { data: userData } = await supabase.auth.getUser()
-	const userId = userData?.user?.id
-	if (!userId) return { data: null, error: { message: '未登录' } }
+	const userId = getAuthUserId()
+	if (!userId) {
+		const { data: userData } = await supabase.auth.getUser()
+		if (!userData?.user?.id) return { data: null, error: { message: '未登录' } }
+		return createLedgerWithUser(userData.user.id, { name, icon, color })
+	}
+	return createLedgerWithUser(userId, { name, icon, color })
+}
 
+/** @private */
+async function createLedgerWithUser(userId, { name, icon, color }) {
 	const { data, error } = await supabase
 		.from('ledgers')
 		.insert({
@@ -59,8 +96,11 @@ export async function createLedger({ name, icon, color }) {
 
 /** 切换当前账本 */
 export async function setCurrentLedger(ledgerId) {
-	const { data: userData } = await supabase.auth.getUser()
-	const userId = userData?.user?.id
+	let userId = getAuthUserId()
+	if (!userId) {
+		const { data: userData } = await supabase.auth.getUser()
+		userId = userData?.user?.id
+	}
 	if (!userId) return { error: { message: '未登录' } }
 
 	const { error } = await supabase
@@ -85,7 +125,7 @@ export async function deleteLedger(ledgerId, allLedgers = []) {
 	if (!ledgerId) return { error: { message: '缺少账本 ID' } }
 	const list = allLedgers && allLedgers.length
 		? allLedgers
-		: (await fetchLedgers()).data || []
+		: (await fetchLedgersLite()).data || []
 
 	if (list.length <= 1) {
 		return { error: { message: '至少保留一个账本' } }
@@ -95,7 +135,6 @@ export async function deleteLedger(ledgerId, allLedgers = []) {
 	const { error } = await supabase.from('ledgers').delete().eq('id', ledgerId)
 	if (error) return { error }
 
-	// 删的是当前账本则切换到剩余第一个
 	if (currentId === ledgerId) {
 		const next = list.find((l) => l.id !== ledgerId)
 		if (next) await setCurrentLedger(next.id)
