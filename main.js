@@ -6,6 +6,22 @@ import App from './App'
 import Vue from 'vue'
 Vue.config.productionTip = false
 
+// 开启右上角菜单「转发 / 分享到朋友圈」（未声明则灰显不可用）
+Vue.mixin({
+	onShareAppMessage() {
+		return {
+			title: '欢欢记账',
+			path: '/pages/index/index'
+		}
+	},
+	onShareTimeline() {
+		return {
+			title: '欢欢记账',
+			query: ''
+		}
+	}
+})
+
 App.mpType = 'app'
 const app = new Vue({
 	...App

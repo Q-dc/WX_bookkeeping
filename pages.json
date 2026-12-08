@@ -70,6 +70,10 @@
 		"navigationBarTextStyle": "black",
 		"navigationBarTitleText": "轻记账",
 		"navigationBarBackgroundColor": "#fafaf9",
-		"backgroundColor": "#fafaf9"
+		"backgroundColor": "#fafaf9",
+		"mp-weixin": {
+			"enableShareAppMessage": true,
+			"enableShareTimeline": true
+		}
 	}
 }
