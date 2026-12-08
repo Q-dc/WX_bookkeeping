@@ -109,7 +109,7 @@
 
 <script>
 import TabBar from '@/components/tab-bar.vue'
-import { ensureAuthReady, isLoggedIn } from '@/api/auth.js'
+import { ensureAuthReady, isLoggedIn, isGuest, requireLogin } from '@/api/auth.js'
 import { fetchHomeData, fetchRecordsPage, deleteRecord } from '@/api/record.js'
 import { money, timeLabel, groupByDay, iconEmoji } from '@/utils/format.js'
 import { getCapsuleSafeArea } from '@/utils/safe-area.js'
@@ -156,7 +156,8 @@ export default {
 		}
 	},
 	async onShow() {
-		if (!isLoggedIn()) {
+		// 未登录且非访客 → 去登录（可点「暂不登录」）
+		if (!isLoggedIn() && !isGuest()) {
 			uni.reLaunch({ url: '/pages/login/login' })
 			return
 		}
@@ -165,6 +166,15 @@ export default {
 		this.headerPaddingRight = safe.headerPaddingRight
 		this.navBarHeight = safe.navBarHeight
 		this.closeSwipe()
+		// 访客：不调接口，展示空态
+		if (isGuest()) {
+			this.ledgerName = '默认账本'
+			this.summary = { income: 0, expense: 0, balance: 0 }
+			this.records = []
+			this.hasMore = false
+			this.page = 0
+			return
+		}
 		// 有缓存先上屏，再静默拉新
 		this.applyHomeCache()
 		await ensureAuthReady()
@@ -172,6 +182,7 @@ export default {
 	},
 	/** 触底加载更多 */
 	onReachBottom() {
+		if (isGuest()) return
 		this.loadMore()
 	},
 	methods: {
@@ -316,14 +327,17 @@ export default {
 			}
 		},
 		onSearch(e) {
+			if (isGuest()) return
 			this.keyword = e.detail.value
 			clearTimeout(this.timer)
 			this.timer = setTimeout(() => this.loadAll(), 300)
 		},
 		goAdd() {
+			if (!requireLogin()) return
 			uni.navigateTo({ url: '/pages/record/add' })
 		},
 		goLedgers() {
+			if (!requireLogin()) return
 			uni.navigateTo({ url: '/pages/ledger/list' })
 		}
 	}

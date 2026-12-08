@@ -13,7 +13,7 @@
 			</view>
 		</view>
 
-		<!-- 用户：点击进入个人中心 -->
+		<!-- 用户：点击头像/卡片 → 已登录进个人中心，访客去登录 -->
 		<view class="user-card" @tap="goProfile">
 			<image
 				v-if="profile.avatar_url && !avatarBroken"
@@ -24,8 +24,8 @@
 			/>
 			<view v-else class="avatar placeholder">{{ avatarLetter }}</view>
 			<view class="user-meta">
-				<text class="nickname">{{ profile.nickname || '微信用户' }}</text>
-				<text class="openid">{{ maskPhone(profile.phone || profile.id) }}</text>
+				<text class="nickname">{{ guestMode ? '点击登录' : (profile.nickname || '微信用户') }}</text>
+				<text class="openid">{{ guestMode ? '登录后同步账单数据' : maskPhone(profile.phone || profile.id) }}</text>
 			</view>
 			<text class="arrow">›</text>
 		</view>
@@ -77,9 +77,9 @@
 		<view class="sec">
 			<text class="sec-title">账号</text>
 			<view class="card">
-				<view class="row" @tap="onLogout">
+				<view class="row" @tap="onAccountTap">
 					<view class="icon gray">↩</view>
-					<text class="row-label">退出登录</text>
+					<text class="row-label">{{ guestMode ? '去登录' : '退出登录' }}</text>
 				</view>
 			</view>
 		</view>
@@ -101,7 +101,15 @@
 
 <script>
 import TabBar from '@/components/tab-bar.vue'
-import { isLoggedIn, restoreSession, getLocalProfile, refreshLocalProfile, logout } from '@/api/auth.js'
+import {
+	isLoggedIn,
+	isGuest,
+	requireLogin,
+	restoreSession,
+	getLocalProfile,
+	refreshLocalProfile,
+	logout
+} from '@/api/auth.js'
 import { fetchLedgersLite, getCurrentLedgerId } from '@/api/ledger.js'
 import { clearAllRecords } from '@/api/record.js'
 import { getCapsuleSafeArea } from '@/utils/safe-area.js'
@@ -116,6 +124,8 @@ export default {
 			navBarHeight: 44,
 			profile: {},
 			ledgerName: '默认账本',
+			/** 是否访客模式 */
+			guestMode: false,
 			/** 头像图片是否加载失败（不清除本地 url） */
 			avatarBroken: false
 		}
@@ -130,20 +140,28 @@ export default {
 		},
 		/** 无头像时显示昵称首字 */
 		avatarLetter() {
+			if (this.guestMode) return '登'
 			const name = String(this.profile.nickname || '微').trim()
 			return name.slice(0, 1) || '微'
 		}
 	},
 	async onShow() {
-		if (!isLoggedIn()) {
+		if (!isLoggedIn() && !isGuest()) {
 			uni.reLaunch({ url: '/pages/login/login' })
 			return
 		}
-		await restoreSession()
 		const safe = getCapsuleSafeArea()
 		this.headerPaddingTop = safe.headerPaddingTop
 		this.headerPaddingRight = safe.headerPaddingRight
 		this.navBarHeight = safe.navBarHeight
+		this.guestMode = isGuest()
+		if (this.guestMode) {
+			this.profile = {}
+			this.ledgerName = '默认账本'
+			this.avatarBroken = false
+			return
+		}
+		await restoreSession()
 		await this.reload()
 	},
 	methods: {
@@ -164,7 +182,9 @@ export default {
 			if (p.length >= 7) return `${p.slice(0, 3)}****${p.slice(-4)}`
 			return p || '未绑定手机号'
 		},
+		/** 头像/资料：访客跳登录 */
 		goProfile() {
+			if (!requireLogin()) return
 			uni.navigateTo({ url: '/pages/profile/profile' })
 		},
 		/** 头像加载失败：仅切占位，保留 url 便于下次刷新 */
@@ -172,9 +192,11 @@ export default {
 			this.avatarBroken = true
 		},
 		goLedgers() {
+			if (!requireLogin()) return
 			uni.navigateTo({ url: '/pages/ledger/list' })
 		},
 		onClear() {
+			if (!requireLogin()) return
 			uni.showModal({
 				title: '确认清空',
 				content: '将删除你的全部账单记录，不可恢复',
@@ -190,7 +212,12 @@ export default {
 				}
 			})
 		},
-		async onLogout() {
+		/** 账号区：访客去登录 / 已登录退出 */
+		async onAccountTap() {
+			if (this.guestMode || !isLoggedIn()) {
+				requireLogin({ replace: true })
+				return
+			}
 			await logout()
 			uni.reLaunch({ url: '/pages/login/login' })
 		}

@@ -13,6 +13,8 @@ const SESSION_KEY = 'ledger_session'
 const PROFILE_KEY = 'ledger_profile'
 const PHONE_KEY = 'ledger_phone'
 const LOGGED_IN_KEY = 'ledger_logged_in'
+/** 访客浏览标记（未登录可看页面，不调业务接口） */
+const GUEST_KEY = 'ledger_guest'
 /** access_token 过期前多久主动刷新（秒） */
 const REFRESH_AHEAD_SEC = 120
 
@@ -262,6 +264,7 @@ export async function loginWithPhone(phoneCode) {
 	saveSession(session)
 	setLocalProfile(localProfile)
 	writeStorage(PHONE_KEY, phone)
+	clearGuest()
 
 	await applySession(session, { forceRefresh: false })
 	return { session, profile: localProfile, phone }
@@ -522,4 +525,45 @@ export function isLoggedIn() {
 	}
 	const s = getLocalSession()
 	return !!(s && (s.access_token || s.refresh_token))
+}
+
+/**
+ * 是否访客浏览（未登录且点过「暂不登录」）
+ */
+export function isGuest() {
+	if (isLoggedIn()) return false
+	try {
+		return !!uni.getStorageSync(GUEST_KEY)
+	} catch (e) {
+		return false
+	}
+}
+
+/** 进入访客模式：可浏览，不调业务接口 */
+export function enterAsGuest() {
+	writeStorage(GUEST_KEY, 1)
+}
+
+/** 清除访客标记 */
+export function clearGuest() {
+	removeStorage(GUEST_KEY)
+}
+
+/**
+ * 需要登录才能继续：未登录则跳转登录页
+ * @param {{ replace?: boolean }} [opts] replace=true 用 reLaunch
+ * @returns {boolean} 已登录返回 true
+ */
+export function requireLogin(opts = {}) {
+	if (isLoggedIn()) return true
+	const url = '/pages/login/login'
+	if (opts.replace) {
+		uni.reLaunch({ url })
+	} else {
+		uni.navigateTo({
+			url,
+			fail: () => uni.reLaunch({ url })
+		})
+	}
+	return false
 }

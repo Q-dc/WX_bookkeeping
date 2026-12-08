@@ -73,7 +73,7 @@
 
 <script>
 import TabBar from '@/components/tab-bar.vue'
-import { isLoggedIn, ensureAuthReady } from '@/api/auth.js'
+import { isLoggedIn, isGuest, ensureAuthReady, requireLogin } from '@/api/auth.js'
 import { fetchStatsPage, listPastYears } from '@/api/record.js'
 import { money } from '@/utils/format.js'
 import { getCapsuleSafeArea } from '@/utils/safe-area.js'
@@ -115,7 +115,7 @@ export default {
 		}
 	},
 	async onShow() {
-		if (!isLoggedIn()) {
+		if (!isLoggedIn() && !isGuest()) {
 			uni.reLaunch({ url: '/pages/login/login' })
 			return
 		}
@@ -123,6 +123,11 @@ export default {
 		this.headerPaddingTop = safe.headerPaddingTop
 		this.headerPaddingRight = safe.headerPaddingRight
 		this.navBarHeight = safe.navBarHeight
+		if (isGuest()) {
+			this.ledgerName = '默认账本'
+			this.stats = { total: 0, count: 0, items: [] }
+			return
+		}
 		this.applyStatsCache()
 		await ensureAuthReady()
 		this.reload()
@@ -168,6 +173,7 @@ export default {
 		},
 		switchPeriod(id) {
 			this.period = id
+			if (isGuest()) return
 			this.reload()
 		},
 		/**
@@ -180,14 +186,17 @@ export default {
 			if (!y) return
 			this.selectedYear = y
 			this.period = 'pastYear'
+			if (isGuest()) return
 			this.reload()
 		},
 		switchType(t) {
 			this.type = t
+			if (isGuest()) return
 			this.reload()
 		},
 		/** 进入周期明细（无限滚动） */
 		goDetail() {
+			if (!requireLogin()) return
 			const year =
 				this.period === 'pastYear' && this.selectedYear ? `&year=${this.selectedYear}` : ''
 			uni.navigateTo({
@@ -195,6 +204,7 @@ export default {
 			})
 		},
 		goLedgers() {
+			if (!requireLogin()) return
 			uni.navigateTo({ url: '/pages/ledger/list' })
 		}
 	}

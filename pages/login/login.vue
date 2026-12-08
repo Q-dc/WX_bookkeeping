@@ -1,5 +1,5 @@
 <template>
-	<!-- 微信手机号一键登录 -->
+	<!-- 微信手机号一键登录（可暂不登录先浏览） -->
 	<view class="page">
 		<view class="hero">
 			<view class="logo">📒</view>
@@ -7,22 +7,25 @@
 			<text class="desc">授权手机号后开始独立记账</text>
 		</view>
 
-		<!-- 必须用 button + getPhoneNumber 才能弹出手机号授权 -->
-		<button
-			class="wx-btn"
-			open-type="getPhoneNumber"
-			:loading="loading"
-			:disabled="loading"
-			@getphonenumber="onGetPhoneNumber"
-		>
-			一键登录
-		</button>
-		<!-- <text class="tip">登录即表示同意用户协议与隐私政策</text> -->
+		<view class="actions">
+			<!-- 必须用 button + getPhoneNumber 才能弹出手机号授权 -->
+			<button
+				class="btn btn-primary"
+				open-type="getPhoneNumber"
+				:loading="loading"
+				:disabled="loading"
+				@getphonenumber="onGetPhoneNumber"
+			>
+				一键登录
+			</button>
+			<!-- 审核要求：允许先浏览再自愿登录 -->
+			<button class="btn btn-ghost" :disabled="loading" @tap="onSkip">暂不登录</button>
+		</view>
 	</view>
 </template>
 
 <script>
-import { loginWithPhone, isLoggedIn, restoreSession } from '@/api/auth.js'
+import { loginWithPhone, isLoggedIn, restoreSession, enterAsGuest } from '@/api/auth.js'
 
 export default {
 	data() {
@@ -38,6 +41,11 @@ export default {
 		}
 	},
 	methods: {
+		/** 暂不登录：访客进首页，不调业务接口 */
+		onSkip() {
+			enterAsGuest()
+			uni.reLaunch({ url: '/pages/index/index' })
+		},
 		/** 微信手机号授权回调 */
 		async onGetPhoneNumber(e) {
 			const detail = e.detail || {}
@@ -108,22 +116,40 @@ export default {
 	font-size: 14px;
 	color: #a8a29e;
 }
-.wx-btn {
+.actions {
+	width: 100%;
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+}
+.btn {
 	width: 100%;
 	height: 48px;
 	line-height: 48px;
-	background: #07c160;
-	color: #fff;
 	border-radius: 999px;
 	font-size: 16px;
 	font-weight: 600;
+	padding: 0;
+	margin: 0;
+	box-sizing: border-box;
 }
-.wx-btn[disabled] {
+.btn::after {
+	border: none;
+}
+/* 金黄渐变主按钮 */
+.btn-primary {
+	background: linear-gradient(90deg, #f59e0b 0%, #fbbf24 55%, #fcd34d 100%);
+	color: #fff;
+	box-shadow: 0 8px 20px rgba(245, 158, 11, 0.28);
+}
+.btn-primary[disabled] {
 	opacity: 0.7;
 }
-.tip {
-	margin-top: 16px;
-	font-size: 12px;
-	color: #a8a29e;
+/* 白底描边次按钮（参考图） */
+.btn-ghost {
+	background: #fff;
+	color: #44403c;
+	border: 1px solid #e7e5e4;
+	box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
 }
 </style>
