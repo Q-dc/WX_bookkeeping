@@ -8,7 +8,8 @@
 				paddingRight: headerPaddingRight + 'px'
 			}"
 		>
-			<view class="nav" :style="{ height: navBarHeight + 'px' }">
+			<!-- 左标题 + 右账本，避开胶囊，互不重叠 -->
+			<view class="nav" :style="{ minHeight: navBarHeight + 'px' }">
 				<text class="nav-title">统计</text>
 				<view class="ledger-chip" @tap="goLedgers">
 					<text class="ledger-text">📒 {{ ledgerName }}</text>
@@ -148,24 +149,19 @@ export default {
 	z-index: 10;
 }
 .nav {
-	position: relative;
 	display: flex;
 	align-items: center;
-	justify-content: flex-end;
+	justify-content: space-between;
+	gap: 10px;
 }
 .nav-title {
-	position: absolute;
-	left: 0;
-	right: 0;
-	text-align: center;
-	font-size: 17px;
+	flex-shrink: 0;
+	font-size: 22px;
 	font-weight: 600;
 	color: #292524;
-	pointer-events: none;
+	line-height: 1.2;
 }
 .ledger-chip {
-	position: relative;
-	z-index: 2;
 	display: flex;
 	align-items: center;
 	gap: 4px;
@@ -175,15 +171,18 @@ export default {
 	border: 1px solid #e7e5e4;
 	font-size: 13px;
 	color: #57534e;
-	max-width: 42%;
+	max-width: 58%;
 	min-width: 0;
+	flex-shrink: 1;
 }
 .ledger-text {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
+	min-width: 0;
 }
 .chev {
+	flex-shrink: 0;
 	font-size: 10px;
 	color: #a8a29e;
 }
