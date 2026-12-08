@@ -2,7 +2,12 @@
  * 微信手机号登录：getPhoneNumber + uni.login
  * 业务用户 ID = 手机号；会话本地持久化，二次进入免登
  */
-import { supabase, FUNCTIONS_URL } from '@/utils/supabase.js'
+import {
+	supabase,
+	FUNCTIONS_URL,
+	supabaseAnonKey,
+	supabaseUrl as SUPABASE_URL
+} from '@/utils/supabase.js'
 
 const SESSION_KEY = 'ledger_session'
 const PROFILE_KEY = 'ledger_profile'
@@ -208,7 +213,7 @@ export async function loginWithPhone(phoneCode) {
 	if (!phoneCode) throw new Error('未获取到手机号授权码')
 
 	const wxCode = await fetchWxCode()
-	const anonKey = process.env.VUE_APP_SUPABASE_ANON_KEY || ''
+	const anonKey = supabaseAnonKey
 
 	const res = await new Promise((resolve, reject) => {
 		uni.request({
@@ -224,7 +229,9 @@ export async function loginWithPhone(phoneCode) {
 				phoneCode
 			},
 			success: resolve,
-			fail: reject
+			fail: (err) => {
+				reject(new Error((err && err.errMsg) || '网络请求失败，请检查是否已重新编译'))
+			}
 		})
 	})
 
@@ -233,7 +240,7 @@ export async function loginWithPhone(phoneCode) {
 		const detail = body.detail
 			? ` (${typeof body.detail === 'string' ? body.detail : JSON.stringify(body.detail)})`
 			: ''
-		throw new Error((body.error || '登录失败') + detail)
+		throw new Error((body.error || `登录失败(${res.statusCode || '?'})`) + detail)
 	}
 
 	const { session, profile, wechat_user: wxUser } = body
@@ -284,7 +291,7 @@ export async function updateUserProfile(payload = {}) {
 		throw new Error('没有可保存的修改')
 	}
 
-	const anonKey = process.env.VUE_APP_SUPABASE_ANON_KEY || ''
+	const anonKey = supabaseAnonKey
 	const res = await new Promise((resolve, reject) => {
 		uni.request({
 			url: `${FUNCTIONS_URL}/update-profile`,
@@ -343,8 +350,8 @@ function normalizeAvatarUrl(url) {
 async function uploadAvatar(localPath, userId) {
 	if (!localPath || !userId) return ''
 
-	const supabaseUrl = (process.env.VUE_APP_SUPABASE_URL || '').replace(/\/$/, '')
-	const anonKey = process.env.VUE_APP_SUPABASE_ANON_KEY || ''
+	const supabaseUrl = String(SUPABASE_URL || '').replace(/\/$/, '')
+	const anonKey = supabaseAnonKey
 	const session = getLocalSession() || {}
 	const token = session.access_token || anonKey
 	const objectPath = `${userId}/avatar_${Date.now()}.jpg`
@@ -401,7 +408,7 @@ export async function refreshLocalProfile() {
 		const authId = await resolveAuthId()
 		const { data, error } = await supabase
 			.from('profiles')
-			.select('id, phone, nickname, avatar_url, currency, date_format, current_ledger_id, wechat_openid')
+			.select('id, phone, nickname, avatar_url, currency, date_format, current_ledger_id, wechat_openid, updated_at')
 			.eq('id', authId)
 			.maybeSingle()
 		if (error || !data) return getLocalProfile()
@@ -415,6 +422,7 @@ export async function refreshLocalProfile() {
 			avatar_url: normalizeAvatarUrl(data.avatar_url || prev.avatar_url || ''),
 			current_ledger_id: data.current_ledger_id || prev.current_ledger_id,
 			openid: data.wechat_openid || prev.openid || '',
+			updated_at: data.updated_at || prev.updated_at || '',
 			phone,
 			id: phone
 		}

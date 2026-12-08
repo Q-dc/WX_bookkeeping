@@ -153,3 +153,35 @@ export async function fetchCategories(type) {
 	const { data, error } = await q
 	return { data: data || [], error }
 }
+
+/**
+ * 当前用户该类型下使用次数最多的分类 ID
+ * 无记录时返回 null（调用方回退到列表第一项）
+ * @param {'expense'|'income'} type
+ */
+export async function fetchMostUsedCategoryId(type) {
+	const { data: userData } = await supabase.auth.getUser()
+	const userId = userData?.user?.id
+	if (!userId) return null
+
+	let q = supabase.from('records').select('category_id').eq('user_id', userId)
+	if (type) q = q.eq('type', type)
+	const { data, error } = await q
+	if (error || !data || !data.length) return null
+
+	const countMap = {}
+	data.forEach((r) => {
+		const id = r.category_id
+		if (!id) return
+		countMap[id] = (countMap[id] || 0) + 1
+	})
+	let bestId = null
+	let bestCount = 0
+	Object.keys(countMap).forEach((id) => {
+		if (countMap[id] > bestCount) {
+			bestCount = countMap[id]
+			bestId = id
+		}
+	})
+	return bestId
+}

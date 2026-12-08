@@ -12,8 +12,8 @@
 
 ## 本地配置
 
-1. 复制 `.env.example` 为 `.env`，填入 `VUE_APP_SUPABASE_URL` / `VUE_APP_SUPABASE_ANON_KEY`
-2. 在 [Supabase Dashboard → Edge Functions → Secrets](https://supabase.com/dashboard/project/prpxrzceejdxqadtazko/functions) 配置：
+1. 复制 `.env.example` 为 `.env`，填入 `VUE_APP_SUPABASE_URL` / `VUE_APP_SUPABASE_ANON_KEY`（项目：`WX_newyear_hd`）
+2. 在 [Supabase Dashboard → Edge Functions → Secrets](https://supabase.com/dashboard/project/vajzrsqungphzoyuobzi/functions) 配置：
    - `WECHAT_APPID` = 小程序 AppID（`wx3af20cecd46583a2`）
    - `WECHAT_SECRET` = 小程序 AppSecret
 3. HBuilderX 运行到微信开发者工具

@@ -16,13 +16,13 @@
 		<!-- 用户：点击进入个人中心 -->
 		<view class="user-card" @tap="goProfile">
 			<image
-				v-if="profile.avatar_url"
+				v-if="profile.avatar_url && !avatarBroken"
 				class="avatar"
-				:src="profile.avatar_url"
+				:src="avatarSrc"
 				mode="aspectFill"
 				@error="onAvatarError"
 			/>
-			<view v-else class="avatar placeholder">微</view>
+			<view v-else class="avatar placeholder">{{ avatarLetter }}</view>
 			<view class="user-meta">
 				<text class="nickname">{{ profile.nickname || '微信用户' }}</text>
 				<text class="openid">{{ maskPhone(profile.phone || profile.id) }}</text>
@@ -105,6 +105,7 @@ import { isLoggedIn, restoreSession, getLocalProfile, refreshLocalProfile, logou
 import { fetchLedgers, getCurrentLedgerId } from '@/api/ledger.js'
 import { clearAllRecords } from '@/api/record.js'
 import { getCapsuleSafeArea } from '@/utils/safe-area.js'
+import { withLoading } from '@/utils/loading.js'
 
 export default {
 	components: { TabBar },
@@ -114,7 +115,23 @@ export default {
 			headerPaddingRight: 87,
 			navBarHeight: 44,
 			profile: {},
-			ledgerName: '默认账本'
+			ledgerName: '默认账本',
+			/** 头像图片是否加载失败（不清除本地 url） */
+			avatarBroken: false
+		}
+	},
+	computed: {
+		/** 展示用头像地址（加时间戳避免微信缓存坏图） */
+		avatarSrc() {
+			const url = String(this.profile.avatar_url || '').trim()
+			if (!url) return ''
+			const sep = url.indexOf('?') >= 0 ? '&' : '?'
+			return `${url}${sep}t=${this.profile.updated_at || Date.now()}`
+		},
+		/** 无头像时显示昵称首字 */
+		avatarLetter() {
+			const name = String(this.profile.nickname || '微').trim()
+			return name.slice(0, 1) || '微'
 		}
 	},
 	async onShow() {
@@ -127,14 +144,20 @@ export default {
 		this.headerPaddingTop = safe.headerPaddingTop
 		this.headerPaddingRight = safe.headerPaddingRight
 		this.navBarHeight = safe.navBarHeight
-		// 优先读服务器最新资料，避免返回后仍显示旧昵称/头像
-		this.profile = (await refreshLocalProfile()) || getLocalProfile() || {}
-		const { data: ledgers } = await fetchLedgers()
-		const lid = getCurrentLedgerId()
-		const cur = (ledgers || []).find((l) => l.id === lid) || (ledgers || [])[0]
-		if (cur) this.ledgerName = cur.name
+		await this.reload()
 	},
 	methods: {
+		/** 加载设置页资料与当前账本 */
+		async reload() {
+			await withLoading(async () => {
+				this.avatarBroken = false
+				this.profile = (await refreshLocalProfile()) || getLocalProfile() || {}
+				const { data: ledgers } = await fetchLedgers()
+				const lid = getCurrentLedgerId()
+				const cur = (ledgers || []).find((l) => l.id === lid) || (ledgers || [])[0]
+				if (cur) this.ledgerName = cur.name
+			})
+		},
 		/** 手机号脱敏 */
 		maskPhone(phone) {
 			const p = String(phone || '')
@@ -144,9 +167,9 @@ export default {
 		goProfile() {
 			uni.navigateTo({ url: '/pages/profile/profile' })
 		},
-		/** 头像加载失败时回退占位 */
+		/** 头像加载失败：仅切占位，保留 url 便于下次刷新 */
 		onAvatarError() {
-			this.profile = { ...this.profile, avatar_url: '' }
+			this.avatarBroken = true
 		},
 		goLedgers() {
 			uni.navigateTo({ url: '/pages/ledger/list' })
@@ -157,11 +180,13 @@ export default {
 				content: '将删除你的全部账单记录，不可恢复',
 				success: async (res) => {
 					if (!res.confirm) return
-					const { error } = await clearAllRecords()
-					uni.showToast({
-						title: error ? '清空失败' : '已清空',
-						icon: error ? 'none' : 'success'
-					})
+					await withLoading(async () => {
+						const { error } = await clearAllRecords()
+						uni.showToast({
+							title: error ? '清空失败' : '已清空',
+							icon: error ? 'none' : 'success'
+						})
+					}, '清空中')
 				}
 			})
 		},

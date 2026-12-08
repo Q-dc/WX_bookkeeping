@@ -69,6 +69,7 @@ import {
 } from '@/api/ledger.js'
 import { money, iconEmoji } from '@/utils/format.js'
 import { getCapsuleSafeArea } from '@/utils/safe-area.js'
+import { withLoading } from '@/utils/loading.js'
 
 const COLOR_BG = {
 	blue: '#dbeafe',
@@ -130,9 +131,11 @@ export default {
 		},
 		/** 刷新列表 */
 		async reload() {
-			this.currentId = getCurrentLedgerId()
-			const { data } = await fetchLedgers()
-			this.ledgers = data
+			await withLoading(async () => {
+				this.currentId = getCurrentLedgerId()
+				const { data } = await fetchLedgers()
+				this.ledgers = data
+			})
 		},
 		onTouchStart(e, id) {
 			const t = e.touches && e.touches[0]
@@ -233,9 +236,11 @@ export default {
 		async doDelete(item) {
 			if (this.deleting) return
 			this.deleting = true
-			uni.showLoading({ title: '删除中' })
 			try {
-				const { error } = await deleteLedger(item.id, this.ledgers)
+				const { error } = await withLoading(
+					() => deleteLedger(item.id, this.ledgers),
+					'删除中'
+				)
 				if (error) {
 					uni.showToast({ title: error.message || '删除失败', icon: 'none' })
 					return
@@ -244,7 +249,6 @@ export default {
 				uni.showToast({ title: '已删除', icon: 'success' })
 				await this.reload()
 			} finally {
-				uni.hideLoading()
 				this.deleting = false
 			}
 		},

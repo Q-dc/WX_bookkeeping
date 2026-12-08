@@ -17,10 +17,11 @@
 					class="amount"
 					:class="{ long: isLongAmount }"
 					type="digit"
-					placeholder="0.00"
+					placeholder="请输入金额"
 					:value="amount"
+					:focus="amountFocus"
 					@input="onAmount"
-					focus
+					@blur="amountFocus = false"
 				/>
 			</view>
 		</view>
@@ -50,12 +51,30 @@
 		</view>
 
 		<view class="sec">
-			<text class="sec-title">备注</text>
-			<textarea class="note" placeholder="添加备注（可选）" :value="note" @input="onNote" />
+			<text class="sec-title">备注（可选）</text>
+			<!-- 用 input 避免点保存时 textarea 抢焦点跳转 -->
+			<input
+				class="note"
+				type="text"
+				placeholder="添加备注（可选）"
+				:value="note"
+				:focus="noteFocus"
+				confirm-type="done"
+				@input="onNote"
+				@focus="noteFocus = true"
+				@blur="noteFocus = false"
+			/>
 		</view>
 
 		<view class="footer">
-			<button class="save-btn" :loading="saving" :disabled="saving" @tap="save">
+			<!-- hold-keyboard：避免点保存先聚焦到备注 -->
+			<button
+				class="save-btn"
+				:loading="saving"
+				:disabled="saving"
+				hold-keyboard
+				@tap.stop="save"
+			>
 				{{ saving ? '保存中...' : '保存' }}
 			</button>
 		</view>
@@ -64,9 +83,10 @@
 
 <script>
 import { isLoggedIn, restoreSession } from '@/api/auth.js'
-import { fetchCategories, createRecord } from '@/api/record.js'
+import { fetchCategories, fetchMostUsedCategoryId, createRecord } from '@/api/record.js'
 import { iconEmoji } from '@/utils/format.js'
 import { getCapsuleSafeArea } from '@/utils/safe-area.js'
+import { withLoading } from '@/utils/loading.js'
 
 export default {
 	data() {
@@ -76,9 +96,13 @@ export default {
 			type: 'expense',
 			amount: '',
 			note: '',
-			selectedCategory: 'e4',
+			selectedCategory: '',
 			categories: [],
-			saving: false
+			saving: false,
+			/** 金额框是否聚焦（仅进入页时自动一次） */
+			amountFocus: true,
+			/** 备注是否聚焦（仅用户主动点备注时） */
+			noteFocus: false
 		}
 	},
 	computed: {
@@ -96,20 +120,33 @@ export default {
 		const safe = getCapsuleSafeArea()
 		this.headerPaddingTop = safe.headerPaddingTop
 		this.navBarHeight = safe.navBarHeight
+		this.amountFocus = true
+		this.noteFocus = false
 		this.loadCats()
 	},
 	methods: {
 		iconEmoji,
+		/**
+		 * 加载分类，并默认选中使用最多的；无记录则选第一项
+		 */
 		async loadCats() {
-			const { data } = await fetchCategories(this.type)
-			this.categories = data
-			if (data.length && !data.find((c) => c.id === this.selectedCategory)) {
-				this.selectedCategory = data[0].id
-			}
+			await withLoading(async () => {
+				const [{ data }, mostUsedId] = await Promise.all([
+					fetchCategories(this.type),
+					fetchMostUsedCategoryId(this.type)
+				])
+				this.categories = data || []
+				if (!this.categories.length) {
+					this.selectedCategory = ''
+					return
+				}
+				const hit = mostUsedId && this.categories.find((c) => c.id === mostUsedId)
+				this.selectedCategory = hit ? hit.id : this.categories[0].id
+			})
 		},
 		switchType(t) {
 			this.type = t
-			this.selectedCategory = t === 'income' ? 'i1' : 'e4'
+			this.selectedCategory = ''
 			this.loadCats()
 		},
 		selectCat(id) {
@@ -125,30 +162,59 @@ export default {
 		back() {
 			uni.navigateBack()
 		},
+		/**
+		 * 校验必填项：金额 > 0、已选分类
+		 * @returns {string} 错误文案，通过则空串
+		 */
+		validate() {
+			const n = Number(this.amount)
+			if (this.amount === '' || this.amount == null) return '请填写金额'
+			if (!n || n <= 0) return '金额必须大于 0'
+			if (!this.selectedCategory) return '请选择分类'
+			return ''
+		},
+		/** 弹出校验提示（先收起键盘，避免被挡住） */
+		tip(msg) {
+			try {
+				uni.hideKeyboard()
+			} catch (e) {}
+			uni.showToast({ title: msg, icon: 'none', duration: 2200 })
+		},
 		async save() {
 			if (this.saving) return
+			// 收起键盘并取消备注聚焦，避免先跳到备注再保存
+			this.amountFocus = false
+			this.noteFocus = false
+			try {
+				uni.hideKeyboard()
+			} catch (e) {}
+
+			const errMsg = this.validate()
+			if (errMsg) {
+				this.tip(errMsg)
+				return
+			}
 			const n = Number(this.amount)
-			if (!n || n <= 0) {
-				return uni.showToast({ title: '请输入金额', icon: 'none' })
-			}
-			if (!this.selectedCategory) {
-				return uni.showToast({ title: '请选择分类', icon: 'none' })
-			}
 			this.saving = true
-			uni.showLoading({ title: '保存中' })
-			const { error } = await createRecord({
-				type: this.type,
-				amount: n,
-				category_id: this.selectedCategory,
-				note: this.note
-			})
-			uni.hideLoading()
-			this.saving = false
-			if (error) {
-				return uni.showToast({ title: error.message || '保存失败', icon: 'none' })
+			try {
+				const { error } = await withLoading(
+					() =>
+						createRecord({
+							type: this.type,
+							amount: n,
+							category_id: this.selectedCategory,
+							note: this.note || ''
+						}),
+					'保存中'
+				)
+				if (error) {
+					return this.tip(error.message || '保存失败')
+				}
+				uni.showToast({ title: '已保存', icon: 'success' })
+				setTimeout(() => uni.navigateBack(), 400)
+			} finally {
+				this.saving = false
 			}
-			uni.showToast({ title: '已保存', icon: 'success' })
-			setTimeout(() => uni.navigateBack(), 400)
 		}
 	}
 }
@@ -194,6 +260,7 @@ export default {
 	border-radius: 24px;
 	padding: 18px 20px;
 	overflow: hidden;
+	box-sizing: border-box;
 }
 .label {
 	font-size: 13px;
@@ -294,10 +361,11 @@ export default {
 }
 .note {
 	width: 100%;
-	min-height: 88px;
+	height: 48px;
+	line-height: 48px;
 	background: #fff;
 	border-radius: 24px;
-	padding: 16px;
+	padding: 0 16px;
 	box-sizing: border-box;
 	font-size: 14px;
 }

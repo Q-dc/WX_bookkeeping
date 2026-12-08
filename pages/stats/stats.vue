@@ -71,6 +71,7 @@ import { fetchLedgers, getCurrentLedgerId } from '@/api/ledger.js'
 import { fetchStats } from '@/api/record.js'
 import { money } from '@/utils/format.js'
 import { getCapsuleSafeArea } from '@/utils/safe-area.js'
+import { withLoading } from '@/utils/loading.js'
 
 export default {
 	components: { TabBar },
@@ -109,11 +110,13 @@ export default {
 			return ((v / this.stats.total) * 100).toFixed(1)
 		},
 		async reload() {
-			const { data: ledgers } = await fetchLedgers()
-			const lid = getCurrentLedgerId()
-			const cur = (ledgers || []).find((l) => l.id === lid) || (ledgers || [])[0]
-			if (cur) this.ledgerName = cur.name
-			this.stats = await fetchStats(this.period, this.type, lid || cur?.id)
+			await withLoading(async () => {
+				const { data: ledgers } = await fetchLedgers()
+				const lid = getCurrentLedgerId()
+				const cur = (ledgers || []).find((l) => l.id === lid) || (ledgers || [])[0]
+				if (cur) this.ledgerName = cur.name
+				this.stats = await fetchStats(this.period, this.type, lid || cur?.id)
+			})
 		},
 		switchPeriod(id) {
 			this.period = id

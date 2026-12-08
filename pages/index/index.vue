@@ -110,6 +110,7 @@ import { fetchLedgers, getCurrentLedgerId } from '@/api/ledger.js'
 import { fetchRecords, fetchMonthSummary, deleteRecord } from '@/api/record.js'
 import { money, timeLabel, groupByDay, iconEmoji } from '@/utils/format.js'
 import { getCapsuleSafeArea } from '@/utils/safe-area.js'
+import { withLoading } from '@/utils/loading.js'
 
 /** 左滑露出删除按钮的宽度 */
 const DEL_WIDTH = 76
@@ -225,7 +226,7 @@ export default {
 			if (!tx?.id || this.deleting) return
 			this.deleting = true
 			try {
-				const { error } = await deleteRecord(tx.id)
+				const { error } = await withLoading(() => deleteRecord(tx.id), '删除中')
 				if (error) {
 					uni.showToast({ title: error.message || '删除失败', icon: 'none' })
 					return
@@ -238,8 +239,7 @@ export default {
 			}
 		},
 		async loadAll() {
-			uni.showLoading({ title: '加载中' })
-			try {
+			await withLoading(async () => {
 				getLocalProfile()
 				const { data: ledgers } = await fetchLedgers()
 				const lid = getCurrentLedgerId()
@@ -252,9 +252,7 @@ export default {
 				])
 				this.summary = sum
 				this.days = groupByDay(rec.data)
-			} finally {
-				uni.hideLoading()
-			}
+			})
 		},
 		onSearch(e) {
 			this.keyword = e.detail.value

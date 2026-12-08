@@ -65,6 +65,7 @@ import { isLoggedIn, restoreSession } from '@/api/auth.js'
 import { createLedger } from '@/api/ledger.js'
 import { iconEmoji } from '@/utils/format.js'
 import { getCapsuleSafeArea } from '@/utils/safe-area.js'
+import { withLoading } from '@/utils/loading.js'
 
 export default {
 	data() {
@@ -109,13 +110,15 @@ export default {
 			if (!this.name.trim()) {
 				return uni.showToast({ title: '请输入名称', icon: 'none' })
 			}
-			uni.showLoading({ title: '保存中' })
-			const { error } = await createLedger({
-				name: this.name.trim(),
-				icon: this.icons[this.selectedIcon],
-				color: this.colors[this.selectedColor].key
-			})
-			uni.hideLoading()
+			const { error } = await withLoading(
+				() =>
+					createLedger({
+						name: this.name.trim(),
+						icon: this.icons[this.selectedIcon],
+						color: this.colors[this.selectedColor].key
+					}),
+				'保存中'
+			)
 			if (error) {
 				return uni.showToast({ title: error.message || '保存失败', icon: 'none' })
 			}

@@ -10,8 +10,14 @@
 
 		<view class="card">
 			<button class="avatar-btn" open-type="chooseAvatar" @chooseavatar="onChooseAvatar">
-				<image v-if="avatarUrl" class="avatar" :src="avatarUrl" mode="aspectFill" @error="onAvatarError" />
-				<view v-else class="avatar placeholder">选头像</view>
+				<image
+					v-if="avatarUrl && !avatarBroken"
+					class="avatar"
+					:src="avatarDisplay"
+					mode="aspectFill"
+					@error="onAvatarError"
+				/>
+				<view v-else class="avatar placeholder">{{ avatarLetter }}</view>
 			</button>
 			<text class="hint">点击更换头像</text>
 		</view>
@@ -56,6 +62,7 @@ import {
 	refreshLocalProfile
 } from '@/api/auth.js'
 import { getCapsuleSafeArea } from '@/utils/safe-area.js'
+import { withLoading } from '@/utils/loading.js'
 
 export default {
 	data() {
@@ -68,7 +75,8 @@ export default {
 			phone: '',
 			originNickname: '',
 			originAvatar: '',
-			saving: false
+			saving: false,
+			avatarBroken: false
 		}
 	},
 	computed: {
@@ -78,6 +86,20 @@ export default {
 			const nickChanged = name !== String(this.originNickname || '').trim()
 			const avatarChanged = !!this.localAvatar
 			return nickChanged || avatarChanged
+		},
+		/** 头像展示地址 */
+		avatarDisplay() {
+			const url = String(this.localAvatar || this.avatarUrl || '').trim()
+			if (!url) return ''
+			// 本地临时文件不加参数；网络地址加时间戳防缓存
+			if (url.indexOf('http') !== 0) return url
+			const sep = url.indexOf('?') >= 0 ? '&' : '?'
+			return `${url}${sep}t=${Date.now()}`
+		},
+		/** 占位首字 */
+		avatarLetter() {
+			const name = String(this.nickname || '选').trim()
+			return name.slice(0, 1) || '选'
 		}
 	},
 	async onShow() {
@@ -93,13 +115,16 @@ export default {
 	},
 	methods: {
 		async loadProfile() {
-			const p = (await refreshLocalProfile()) || getLocalProfile() || {}
-			this.nickname = p.nickname || ''
-			this.avatarUrl = p.avatar_url || ''
-			this.phone = p.phone || p.id || ''
-			this.originNickname = this.nickname
-			this.originAvatar = this.avatarUrl
-			this.localAvatar = ''
+			await withLoading(async () => {
+				this.avatarBroken = false
+				const p = (await refreshLocalProfile()) || getLocalProfile() || {}
+				this.nickname = p.nickname || ''
+				this.avatarUrl = p.avatar_url || ''
+				this.phone = p.phone || p.id || ''
+				this.originNickname = this.nickname
+				this.originAvatar = this.avatarUrl
+				this.localAvatar = ''
+			})
 		},
 		back() {
 			uni.navigateBack({ fail: () => uni.reLaunch({ url: '/pages/settings/settings' }) })
@@ -107,11 +132,12 @@ export default {
 		onChooseAvatar(e) {
 			const url = (e.detail && e.detail.avatarUrl) || ''
 			if (!url) return
+			this.avatarBroken = false
 			this.avatarUrl = url
 			this.localAvatar = url
 		},
 		onAvatarError() {
-			this.avatarUrl = ''
+			this.avatarBroken = true
 		},
 		onNick(e) {
 			this.nickname = String((e.detail && e.detail.value) || '')
