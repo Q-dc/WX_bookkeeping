@@ -453,6 +453,47 @@ export async function restoreSession() {
 	}
 }
 
+/** 后台刷新去重 */
+let refreshInFlight = null
+
+/**
+ * 页面进入用：立刻挂上本地 token，不阻塞数据请求
+ * 仅当 access 已过期时才 await 刷新；临近过期则后台续签
+ * @returns {Promise<object|null>}
+ */
+export async function ensureAuthReady() {
+	const session = getLocalSession()
+	if (!session?.access_token && !session?.refresh_token) return null
+
+	// 仍有效：同步写 header，立刻返回
+	if (isAccessTokenValid(session, 0)) {
+		forceAuthHeader(session)
+		// 临近过期：后台刷新，不挡首屏
+		if (!isAccessTokenValid(session, REFRESH_AHEAD_SEC)) {
+			if (!refreshInFlight) {
+				refreshInFlight = applySession(session, { forceRefresh: true })
+					.catch((e) => {
+						console.warn('[auth] 后台续签失败', e)
+						return session
+					})
+					.finally(() => {
+						refreshInFlight = null
+					})
+			}
+		}
+		return session
+	}
+
+	// access 已过期：必须等刷新结果
+	try {
+		return await applySession(session, { forceRefresh: true })
+	} catch (e) {
+		console.warn('[auth] ensureAuthReady 失败', e)
+		clearAuth()
+		return null
+	}
+}
+
 export async function logout() {
 	try {
 		await supabase.auth.signOut()

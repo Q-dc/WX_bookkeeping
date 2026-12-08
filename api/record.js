@@ -97,9 +97,12 @@ export async function fetchRecordsPage(opts = {}) {
 		return { data: [], error: { message: '未选择账本' }, hasMore: false, total: 0 }
 	}
 
+	// 只选列表需要的字段；不加 count:exact（会多一次开销）
 	let q = supabase
 		.from('records')
-		.select('*, categories(id, name, icon, color, bg)', { count: 'exact' })
+		.select(
+			'id, type, amount, note, recorded_at, category_id, ledger_id, categories(id, name, icon, color, bg)'
+		)
 		.eq('ledger_id', lid)
 		.order('recorded_at', { ascending: false })
 		.order('id', { ascending: false })
@@ -125,13 +128,13 @@ export async function fetchRecordsPage(opts = {}) {
 
 	const from = page * pageSize
 	const to = from + pageSize - 1
-	const { data, error, count } = await q.range(from, to)
-	if (error) return { data: [], error, hasMore: false, total: 0 }
+	const { data, error } = await q.range(from, to)
+	if (error) return { data: [], error, hasMore: false }
 
 	const list = data || []
-	const total = typeof count === 'number' ? count : list.length
-	const hasMore = typeof count === 'number' ? to + 1 < count : list.length >= pageSize
-	return { data: list, error: null, hasMore, total }
+	// 满页即认为可能还有下一页
+	const hasMore = list.length >= pageSize
+	return { data: list, error: null, hasMore }
 }
 
 /**

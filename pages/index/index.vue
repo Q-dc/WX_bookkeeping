@@ -109,11 +109,12 @@
 
 <script>
 import TabBar from '@/components/tab-bar.vue'
-import { restoreSession, isLoggedIn } from '@/api/auth.js'
+import { ensureAuthReady, isLoggedIn } from '@/api/auth.js'
 import { fetchHomeData, fetchRecordsPage, deleteRecord } from '@/api/record.js'
 import { money, timeLabel, groupByDay, iconEmoji } from '@/utils/format.js'
 import { getCapsuleSafeArea } from '@/utils/safe-area.js'
 import { withLoading } from '@/utils/loading.js'
+import { readCache, writeCache, HOME_CACHE_KEY } from '@/utils/cache.js'
 
 /** 左滑露出删除按钮的宽度 */
 const DEL_WIDTH = 76
@@ -159,12 +160,14 @@ export default {
 			uni.reLaunch({ url: '/pages/login/login' })
 			return
 		}
-		await restoreSession()
 		const safe = getCapsuleSafeArea()
 		this.headerPaddingTop = safe.headerPaddingTop
 		this.headerPaddingRight = safe.headerPaddingRight
 		this.navBarHeight = safe.navBarHeight
 		this.closeSwipe()
+		// 有缓存先上屏，再静默拉新
+		this.applyHomeCache()
+		await ensureAuthReady()
 		this.loadAll()
 	},
 	/** 触底加载更多 */
@@ -256,16 +259,43 @@ export default {
 				this.deleting = false
 			}
 		},
+		/** 应用本地首页缓存（无关键字时） */
+		applyHomeCache() {
+			if (this.keyword) return false
+			const cache = readCache(HOME_CACHE_KEY)
+			if (!cache || !cache.records) return false
+			this.ledgerName = cache.ledgerName || this.ledgerName
+			this.ledgerId = cache.ledgerId || this.ledgerId
+			this.summary = cache.summary || this.summary
+			this.records = cache.records || []
+			this.hasMore = !!cache.hasMore
+			this.page = 0
+			return true
+		},
 		async loadAll() {
-			await withLoading(async () => {
-				const home = await fetchHomeData(this.keyword, 0)
-				this.ledgerName = home.ledgerName
-				this.ledgerId = home.ledgerId
-				this.summary = home.summary
-				this.records = home.records || []
-				this.hasMore = !!home.hasMore
-				this.page = 0
-			})
+			const hasCache = !this.keyword && this.records.length > 0
+			await withLoading(
+				async () => {
+					const home = await fetchHomeData(this.keyword, 0)
+					this.ledgerName = home.ledgerName
+					this.ledgerId = home.ledgerId
+					this.summary = home.summary
+					this.records = home.records || []
+					this.hasMore = !!home.hasMore
+					this.page = 0
+					if (!this.keyword) {
+						writeCache(HOME_CACHE_KEY, {
+							ledgerName: this.ledgerName,
+							ledgerId: this.ledgerId,
+							summary: this.summary,
+							records: this.records,
+							hasMore: this.hasMore
+						})
+					}
+				},
+				'加载中',
+				{ silent: hasCache }
+			)
 		},
 		/** 无限滚动下一页 */
 		async loadMore() {

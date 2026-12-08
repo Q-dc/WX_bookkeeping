@@ -74,7 +74,7 @@
 </template>
 
 <script>
-import { isLoggedIn, restoreSession } from '@/api/auth.js'
+import { isLoggedIn, ensureAuthReady } from '@/api/auth.js'
 import { fetchStatsDetailPage } from '@/api/record.js'
 import { money, timeLabel, groupByDay, iconEmoji } from '@/utils/format.js'
 import { getCapsuleSafeArea } from '@/utils/safe-area.js'
@@ -125,11 +125,11 @@ export default {
 			uni.reLaunch({ url: '/pages/login/login' })
 			return
 		}
-		await restoreSession()
 		const safe = getCapsuleSafeArea()
 		this.headerPaddingTop = safe.headerPaddingTop
 		this.headerPaddingRight = safe.headerPaddingRight
 		this.navBarHeight = safe.navBarHeight
+		await ensureAuthReady()
 		this.reload(true)
 	},
 	/** 触底加载下一页 */

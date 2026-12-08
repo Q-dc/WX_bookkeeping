@@ -73,11 +73,12 @@
 
 <script>
 import TabBar from '@/components/tab-bar.vue'
-import { isLoggedIn, restoreSession } from '@/api/auth.js'
+import { isLoggedIn, ensureAuthReady } from '@/api/auth.js'
 import { fetchStatsPage, listPastYears } from '@/api/record.js'
 import { money } from '@/utils/format.js'
 import { getCapsuleSafeArea } from '@/utils/safe-area.js'
 import { withLoading } from '@/utils/loading.js'
+import { readCache, writeCache, STATS_CACHE_KEY } from '@/utils/cache.js'
 
 export default {
 	components: { TabBar },
@@ -118,11 +119,12 @@ export default {
 			uni.reLaunch({ url: '/pages/login/login' })
 			return
 		}
-		await restoreSession()
 		const safe = getCapsuleSafeArea()
 		this.headerPaddingTop = safe.headerPaddingTop
 		this.headerPaddingRight = safe.headerPaddingRight
 		this.navBarHeight = safe.navBarHeight
+		this.applyStatsCache()
+		await ensureAuthReady()
 		this.reload()
 	},
 	methods: {
@@ -131,14 +133,38 @@ export default {
 			if (!this.stats.total) return '0.0'
 			return ((v / this.stats.total) * 100).toFixed(1)
 		},
+		/** 缓存 key：周期+类型+年份 */
+		statsCacheKey() {
+			const y = this.period === 'pastYear' ? this.selectedYear || '' : ''
+			return `${STATS_CACHE_KEY}_${this.period}_${this.type}_${y}`
+		},
+		/** 先渲染上次统计结果 */
+		applyStatsCache() {
+			const cache = readCache(this.statsCacheKey())
+			if (!cache || !cache.stats) return false
+			this.ledgerName = cache.ledgerName || this.ledgerName
+			this.ledgerId = cache.ledgerId || this.ledgerId
+			this.stats = cache.stats
+			return true
+		},
 		async reload() {
-			await withLoading(async () => {
-				const year = this.period === 'pastYear' ? this.selectedYear : null
-				const page = await fetchStatsPage(this.period, this.type, null, year)
-				this.ledgerName = page.ledgerName
-				this.ledgerId = page.ledgerId
-				this.stats = page.stats
-			})
+			const hasCache = !!(this.stats && (this.stats.count || this.stats.items?.length))
+			await withLoading(
+				async () => {
+					const year = this.period === 'pastYear' ? this.selectedYear : null
+					const page = await fetchStatsPage(this.period, this.type, null, year)
+					this.ledgerName = page.ledgerName
+					this.ledgerId = page.ledgerId
+					this.stats = page.stats
+					writeCache(this.statsCacheKey(), {
+						ledgerName: this.ledgerName,
+						ledgerId: this.ledgerId,
+						stats: this.stats
+					})
+				},
+				'加载中',
+				{ silent: hasCache }
+			)
 		},
 		switchPeriod(id) {
 			this.period = id
