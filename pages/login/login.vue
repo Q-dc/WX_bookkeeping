@@ -17,7 +17,7 @@
 		>
 			一键登录
 		</button>
-		<text class="tip">登录即表示同意用户协议与隐私政策</text>
+		<!-- <text class="tip">登录即表示同意用户协议与隐私政策</text> -->
 	</view>
 </template>
 
